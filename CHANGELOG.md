@@ -1,3 +1,8 @@
+## v8.9.34 — Painel alinhado e temperaturas
+
+- A visão geral tem título acima do painel, círculos maiores e alinhados, com os números de RAM e armazenamento dentro dos indicadores.
+- CPU, GPU e disco exibem a temperatura quando o Windows ou um monitor de hardware compatível fornece a leitura.
+
 ## v8.9.33 — Janela em primeiro plano ao abrir
 
 - Ao abrir o Callas e confirmar a permissão do Windows, a janela solicita o primeiro plano uma única vez, sem permanecer sempre por cima.

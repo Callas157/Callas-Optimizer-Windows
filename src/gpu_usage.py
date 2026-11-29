@@ -10,19 +10,23 @@ import os
 import re
 
 
-_ENGINE_INSTANCE = re.compile(r"^pid_\d+_(luid_0x[0-9a-f]+_0x[0-9a-f]+_phys_\d+_eng_\d+)_engtype_", re.I)
+_ENGINE_INSTANCE = re.compile(r"^pid_\d+_luid_0x([0-9a-f]+)_0x([0-9a-f]+)_phys_(\d+)_eng_(\d+)_engtype_", re.I)
 _MORE_DATA = 0x800007D2
 _FORMAT_DOUBLE = 0x00000200
 
 
-def busiest_engine_percent(samples: Iterable[tuple[str, float]]) -> int | None:
+def busiest_engine(samples: Iterable[tuple[str, float]]) -> tuple[int | None, tuple[int, int, int] | None]:
     """Soma os processos de cada motor e usa o maior valor entre os motores."""
-    totals: dict[str, float] = defaultdict(float)
+    totals: dict[tuple[int, int, int, int], float] = defaultdict(float)
     for name, utilization in samples:
-        engine = _ENGINE_INSTANCE.match(name)
-        if engine and math.isfinite(utilization) and utilization >= 0:
-            totals[engine[1].lower()] += utilization
-    return round(min(100, max(totals.values()))) if totals else None
+        match = _ENGINE_INSTANCE.match(name)
+        if match and math.isfinite(utilization) and utilization >= 0:
+            high, low, index, engine = match.groups()
+            totals[int(low, 16), int(high, 16), int(index), int(engine)] += utilization
+    if not totals:
+        return None, None
+    low, high, index, engine = max(totals, key=totals.__getitem__)
+    return round(min(100, totals[low, high, index, engine])), (low, high, index)
 
 
 class _FormattedValue(ctypes.Structure):
@@ -38,6 +42,7 @@ class GpuMonitor:
         self._pdh = None
         self._query = wintypes.HANDLE()
         self._counter = wintypes.HANDLE()
+        self.adapter: tuple[int, int, int] | None = None
 
     def _open(self) -> bool:
         try:
@@ -67,6 +72,7 @@ class GpuMonitor:
         return True
 
     def sample(self) -> int | None:
+        self.adapter = None
         if os.name != "nt" or (self._pdh is None and not self._open()):
             return None
         if self._pdh.PdhCollectQueryData(self._query):
@@ -82,16 +88,18 @@ class GpuMonitor:
             status = get_array(self._counter, _FORMAT_DOUBLE, ctypes.byref(size), ctypes.byref(count), data)
             if status == 0:
                 items = ctypes.cast(data, ctypes.POINTER(_FormattedItem))
-                return busiest_engine_percent(
+                percent, self.adapter = busiest_engine(
                     (items[index].name, items[index].counter.value)
                     for index in range(count.value)
                     if items[index].name and items[index].counter.status in (0, 1)
                 )
+                return percent
             if status != _MORE_DATA:
                 break
         return None
 
     def close(self):
+        self.adapter = None
         if self._pdh is not None:
             self._pdh.PdhCloseQuery(self._query)
             self._pdh = None

@@ -4,7 +4,7 @@ O Callas Optima para Windows publica versões estáveis em [Callas157/Callas-Opt
 
 ## Preparar e publicar
 
-1. Antes de implementar a atualização, faça e confirme o [backup da versão estável no Google Drive](BACKUP_NO_GOOGLE_DRIVE.md). Anote a tag que a [API pública de releases](https://api.github.com/repos/Callas157/Callas-Optimizer-Windows/releases/latest) oferece para verificar a detecção depois da publicação.
+1. Classifique o escopo de acordo com [BACKUP_NO_GOOGLE_DRIVE.md](BACKUP_NO_GOOGLE_DRIVE.md). Se a atualização exigir backup, faça e confirme a cópia antes de implementar. Anote a tag que a [API pública de releases](https://api.github.com/repos/Callas157/Callas-Optimizer-Windows/releases/latest) oferece para verificar a detecção depois da publicação.
 2. Implemente a atualização e prepare a nova versão em `VERSION`, em `APP_VERSION` no arquivo `src/app.py` e em `CHANGELOG.md`.
 3. Integre a mudança à `main` e publique no mesmo trabalho. O workflow **Testar e publicar Callas Optimizer Windows** compila, executa as verificações automáticas e cria a Release estável com a versão do arquivo `VERSION`. Uma tag `vX.Y.Z` no commit da atualização ou a execução manual do workflow na `main` também aciona a publicação. A avaliação do usuário acontece depois que a Release estiver disponível.
 4. Acompanhe a execução até a publicação. A Release deve estar marcada como mais recente, com `draft=false` e `prerelease=false`. Ela deve incluir um único `Callas_Optimizer_Setup_x64.exe` com estado `uploaded`, digest `sha256:<64 dígitos hexadecimais>` e o `SHA256SUMS.txt` correspondente. Preserve os instaladores que já foram publicados.

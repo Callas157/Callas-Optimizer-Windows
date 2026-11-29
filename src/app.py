@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import threading
+from time import monotonic
 import uuid
 import webbrowser
 
@@ -38,11 +39,12 @@ from extra_installers import (
     official_website, open_program, powershell_env, powershell_path, program_key, upgrade_program,
 )
 from gpu_usage import GpuMonitor
+from hardware_temperatures import read_temperatures
 from network_dns import DNS_PROVIDERS, DNS_REVERSALS
 from task_progress import TaskProgressBar
 from virtualbox_templates import create_test_vms, VM_NAMES, get_vboxmanage
 
-APP_VERSION = "8.9.33"
+APP_VERSION = "8.9.34"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -578,21 +580,34 @@ class NativeActionCard:
 
 
 class MetricRing(QWidget):
-    def __init__(self, title: str, accessible_name: str):
+    def __init__(self, title: str, accessible_name: str, *, thermal: bool = False):
         super().__init__()
         self.title = title
         self.percent = None
         self.detail = ""
-        self.setFixedSize(130, 146)
+        self.thermal = thermal
+        self.temperature = None
+        self.setFixedSize(152, 152)
         self.setAccessibleName(accessible_name)
-        self.set_usage(None)
+        self._update_description()
 
     def set_usage(self, percent: int | None, detail: str = ""):
         self.percent = percent
         self.detail = detail
-        description = "Sem leitura" if percent is None else f"{percent}% em uso"
-        if detail:
-            description += ", " + detail.replace("\n", " ")
+        self._update_description()
+
+    def set_temperature(self, celsius: float | None):
+        if celsius != self.temperature:
+            self.temperature = celsius
+            self._update_description()
+
+    def _update_description(self):
+        description = "Sem leitura de uso" if self.percent is None else f"{self.percent}% em uso"
+        if self.detail:
+            description += ", " + self.detail.replace("\n", " ")
+        if self.thermal:
+            temperature = f"{self.temperature:.0f} °C" if self.temperature is not None else "Temperatura indisponível"
+            description += ", " + temperature
         self.setAccessibleDescription(description)
         self.setToolTip(f"{self.accessibleName()} — {description}")
         self.update()
@@ -600,35 +615,42 @@ class MetricRing(QWidget):
     def paintEvent(self, event):
         with QPainter(self) as painter:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            track = QRectF(12, 6, 106, 106)
-            painter.setPen(QPen(QColor("#273154"), 10))
+            painter.scale(self.width() / 192, self.height() / 192)
+            track = QRectF(8, 8, 176, 176)
+            painter.setPen(QPen(QColor("#273154"), 9))
             painter.drawEllipse(track)
             if self.percent is not None and self.percent > 0:
-                spectrum = QConicalGradient(65, 59, 90)
+                spectrum = QConicalGradient(96, 96, 90)
                 spectrum.setColorAt(0, QColor("#46dcf9"))
                 spectrum.setColorAt(.5, QColor("#6a8cff"))
                 spectrum.setColorAt(.86, QColor("#df72fb"))
                 spectrum.setColorAt(1, QColor("#46dcf9"))
-                pen = QPen(QBrush(spectrum), 10)
+                pen = QPen(QBrush(spectrum), 9)
                 pen.setCapStyle(Qt.PenCapStyle.RoundCap)
                 painter.setPen(pen)
                 painter.drawArc(track, 90 * 16, -round(self.percent * 57.6))
             painter.setPen(QColor("#f5f4ff"))
             font = painter.font()
             font.setBold(True)
-            font.setPixelSize(30)
+            font.setPixelSize(16)
+            painter.setFont(font)
+            painter.drawText(QRectF(0, 31, 192, 24), Qt.AlignmentFlag.AlignCenter, self.title)
+            font.setPixelSize(38)
             painter.setFont(font)
             value = "—" if self.percent is None else f"{self.percent}%"
-            painter.drawText(QRectF(0, 24, 130, 44), Qt.AlignmentFlag.AlignCenter, value)
-            font.setPixelSize(13)
-            painter.setFont(font)
-            painter.drawText(QRectF(0, 65, 130, 22), Qt.AlignmentFlag.AlignCenter, self.title)
+            painter.drawText(QRectF(0, 58, 192, 47), Qt.AlignmentFlag.AlignCenter, value)
             font.setBold(False)
-            font.setPixelSize(12)
+            font.setPixelSize(14)
             painter.setFont(font)
             painter.setPen(QColor("#a8b9d8"))
-            painter.drawText(QRectF(0, 118, 130, 28), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
-                             self.detail)
+            if self.detail:
+                painter.drawText(QRectF(0, 109, 192, 36), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                                 self.detail)
+            if self.thermal:
+                painter.setPen(QColor("#9fddf3"))
+                temperature = f"{self.temperature:.0f} °C" if self.temperature is not None else "— °C"
+                y = 144 if "\n" in self.detail else 130 if self.detail else 109
+                painter.drawText(QRectF(0, y, 192, 20), Qt.AlignmentFlag.AlignCenter, temperature)
 
 
 class WindowsMemoryStatus(ctypes.Structure):
@@ -674,6 +696,7 @@ def phoenix_art() -> QPixmap:
 class MainWindow(QMainWindow):
     dns_status_result = Signal(int, object)
     program_updates_result = Signal(object, bool)
+    temperature_result = Signal(object, object)
 
     def __init__(self):
         super().__init__()
@@ -809,30 +832,30 @@ class MainWindow(QMainWindow):
 
     def _home_page(self):
         col = self._page("home", "Início", content_width=1550)
+        self.hero_heading = QHBoxLayout()
+        self.hero_heading.addWidget(label("Visão geral do sistema", "HeroTitle"), 1)
+        col.addLayout(self.hero_heading)
         hero, hero_box = card_layout("Hero")
-        hero_box.setContentsMargins(22, 14, 22, 14)
-        row = QHBoxLayout()
-        row.setSpacing(14)
-        metrics = QVBoxLayout()
-        metrics.setSpacing(8)
-        metrics.addWidget(label("Visão geral do sistema", "HeroTitle"))
+        hero_box.setContentsMargins(22, 16, 22, 16)
+        self.hero_row = QHBoxLayout()
+        self.hero_row.setSpacing(16)
         self.memory_ring = MetricRing("RAM", "Uso de memória RAM")
-        self.cpu_ring = MetricRing("CPU", "Uso da CPU")
-        self.gpu_ring = MetricRing("GPU", "Uso da GPU")
-        self.storage_ring = MetricRing("Disco", "Armazenamento do sistema")
-        metric_row = QHBoxLayout()
-        metric_row.setSpacing(8)
-        for ring in (self.memory_ring, self.cpu_ring, self.gpu_ring, self.storage_ring):
-            metric_row.addWidget(ring, 1, Qt.AlignmentFlag.AlignHCenter)
-        metrics.addLayout(metric_row)
-        row.addLayout(metrics, 1)
+        self.cpu_ring = MetricRing("CPU", "Uso da CPU", thermal=True)
+        self.gpu_ring = MetricRing("GPU", "Uso da GPU", thermal=True)
+        self.storage_ring = MetricRing("Disco", "Armazenamento do sistema", thermal=True)
+        self.metric_rings = (self.memory_ring, self.cpu_ring, self.gpu_ring, self.storage_ring)
+        self.metric_row = QHBoxLayout()
+        self.metric_row.addStretch()
+        for ring in self.metric_rings:
+            self.metric_row.addWidget(ring, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.metric_row.addStretch()
+        self.hero_row.addLayout(self.metric_row, 1)
 
         self.hero_art = phoenix_art()
         self.hero_phoenix = QLabel()
         self.hero_phoenix.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.hero_phoenix.setAccessibleName("Fênix Callas Optima")
-        row.addWidget(self.hero_phoenix, alignment=Qt.AlignmentFlag.AlignVCenter)
-        hero_box.addLayout(row)
+        hero_box.addLayout(self.hero_row)
         col.addWidget(hero)
 
         col.addWidget(label("Atalhos principais", "CardTitle"))
@@ -893,6 +916,10 @@ class MainWindow(QMainWindow):
 
         self._cpu_snapshot = None
         self.gpu_monitor = GpuMonitor()
+        self.temperature_pending = False
+        self.next_temperature_refresh = 0.0
+        self.temperature_adapter = None
+        self.temperature_result.connect(self.update_temperatures)
         self.home_timer = QTimer(self)
         self.home_timer.setInterval(2500)
         self.home_timer.timeout.connect(self.refresh_system_metrics)
@@ -905,7 +932,11 @@ class MainWindow(QMainWindow):
         if os.name == "nt":
             self._refresh_windows_metrics()
         gpu_percent = self.gpu_monitor.sample()
+        if self.gpu_monitor.adapter != self.temperature_adapter:
+            self.gpu_ring.set_temperature(None)
         self.gpu_ring.set_usage(gpu_percent, "Sem dados" if gpu_percent is None else "")
+        if os.name == "nt":
+            self._refresh_temperatures()
         drive = Path(os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else Path.home()
         try:
             usage = shutil.disk_usage(drive)
@@ -916,6 +947,33 @@ class MainWindow(QMainWindow):
             free_gib = usage.free / 1024 ** 3
             total_gib = usage.total / 1024 ** 3
             self.storage_ring.set_usage(occupied, f"{free_gib:.1f} GB livres\nde {total_gib:.1f} GB")
+
+    def _refresh_temperatures(self):
+        now = monotonic()
+        adapter = self.gpu_monitor.adapter
+        if self.temperature_pending or now < self.next_temperature_refresh:
+            return
+        self.temperature_pending = True
+        first_sample = self.next_temperature_refresh == 0
+        self.next_temperature_refresh = now + (5 if first_sample and adapter is None else 10)
+
+        def check():
+            temperatures = read_temperatures(adapter)
+            try:
+                self.temperature_result.emit(adapter, temperatures)
+            except RuntimeError:
+                pass  # A janela pode ter sido fechada durante a consulta.
+
+        threading.Thread(target=check, daemon=True).start()
+
+    @Slot(object, object)
+    def update_temperatures(self, adapter, temperatures):
+        self.temperature_pending = False
+        self.temperature_adapter = adapter
+        cpu, gpu, disk = temperatures
+        self.cpu_ring.set_temperature(cpu)
+        self.gpu_ring.set_temperature(gpu if adapter == self.gpu_monitor.adapter else None)
+        self.storage_ring.set_temperature(disk)
 
     def _refresh_windows_metrics(self):
         kernel = ctypes.windll.kernel32
@@ -940,7 +998,6 @@ class MainWindow(QMainWindow):
         if not hasattr(self, "home_tools_grid"):
             return
         width = self.width()
-        compact = width < 1050
         page = self.pages["home"]
         page_content = page.widget()
         page_margins = page_content.layout().contentsMargins()
@@ -950,14 +1007,29 @@ class MainWindow(QMainWindow):
         tool_width = content_width - tool_margins.left() - tool_margins.right() - 2 * self.home_tools.frameWidth()
         quick_columns = self._shortcut_columns(self.home_quick_grid, self.home_tiles, content_width)
         tool_columns = self._shortcut_columns(self.home_tools_grid, self.home_tool_buttons, tool_width)
-        profile = (compact, quick_columns, tool_columns)
+        compact = content_width < 1115
+        art_width = 80 if compact else min(235, content_width // 5)
+        if getattr(self, "_hero_art_width", None) != art_width:
+            self._hero_art_width = art_width
+            self.hero_phoenix.setPixmap(self.hero_art.scaled(
+                art_width, 210, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation,
+            ))
+        gap = 12 if compact else 20
+        art_space = 0 if compact else self.hero_phoenix.pixmap().width() + self.hero_row.spacing()
+        ring_space = content_width - 46 - art_space
+        ring_size = min(192, (ring_space - 3 * gap) // len(self.metric_rings))
+        layout = self.hero_heading if compact else self.hero_row
+        if layout.indexOf(self.hero_phoenix) < 0:
+            self.hero_heading.removeWidget(self.hero_phoenix)
+            self.hero_row.removeWidget(self.hero_phoenix)
+            layout.addWidget(self.hero_phoenix, alignment=Qt.AlignmentFlag.AlignVCenter)
+        self.metric_row.setSpacing(gap)
+        for ring in self.metric_rings:
+            ring.setFixedSize(ring_size, ring_size)
+        profile = (quick_columns, tool_columns)
         if getattr(self, "_home_profile", None) == profile:
             return
         self._home_profile = profile
-        self.hero_phoenix.setPixmap(self.hero_art.scaled(
-            138 if compact else 275, 100 if compact else 160,
-            Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation,
-        ))
         for grid, widgets, columns in (
             (self.home_quick_grid, self.home_tiles, quick_columns),
             (self.home_tools_grid, self.home_tool_buttons, tool_columns),

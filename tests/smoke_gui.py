@@ -35,10 +35,17 @@ for x, y in ((0, 0), (last_x, 0), (0, last_y), (last_x, last_y)):
 assert logo.pixelColor(last_x // 2, last_y // 2).alpha() == 255
 home = win.pages["home"]
 hero = home.findChild(QFrame, "Hero")
+heading = next(item for item in home.findChildren(QLabel) if item.text() == "Visão geral do sistema")
+assert heading.parentWidget() is not hero and heading.mapTo(home.viewport(), QPoint()).y() < hero.y()
 rings = {item.accessibleName(): item for item in hero.findChildren(QWidget) if item.accessibleName()}
 assert {"Uso de memória RAM", "Uso da CPU", "Uso da GPU", "Armazenamento do sistema"} <= rings.keys()
 storage = rings["Armazenamento do sistema"]
 assert not hero.findChildren(QProgressBar)
+win.update_temperatures(None, (58, 64, 35))
+for name, temp in (("Uso da CPU", 58), ("Uso da GPU", 64), ("Armazenamento do sistema", 35)):
+    assert f"{temp} °C" in rings[name].accessibleDescription()
+win.update_temperatures(None, (None, None, None))
+assert "Temperatura indisponível" in rings["Uso da CPU"].accessibleDescription()
 disk_usage = SimpleNamespace(total=100 * 1024**3, free=60 * 1024**3)
 with patch("app.shutil.disk_usage", return_value=disk_usage):
     win.refresh_system_metrics()
@@ -126,7 +133,10 @@ for title in (
 win.resize(810, 570)
 QTest.qWait(100)  # O Qt recalcula o viewport depois de reorganizar as grades.
 assert win.hero_phoenix.isVisible()
-for ring in (rings["Uso de memória RAM"], rings["Uso da CPU"], rings["Uso da GPU"], storage):
+ordered_rings = (rings["Uso de memória RAM"], rings["Uso da CPU"], rings["Uso da GPU"], storage)
+assert len({ring.mapTo(home.viewport(), ring.rect().center()).y() for ring in ordered_rings}) == 1
+assert all(ring.width() >= 150 for ring in ordered_rings)
+for ring in ordered_rings:
     left = ring.mapTo(home.viewport(), QPoint()).x()
     assert ring.isVisible() and 0 <= left <= home.viewport().width() - ring.width()
 for button in shortcuts.values():

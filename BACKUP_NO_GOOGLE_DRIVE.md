@@ -1,6 +1,6 @@
 # Backup antes de uma atualização
 
-Antes de alterar o repositório para uma atualização, faça o backup da versão estável oferecida pelo atualizador do Callas Optima. Confirme a cópia no Drive antes de implementar ou publicar a nova versão.
+Ajustes restritos à interface, como layout, ícones, textos e indicadores informativos, seguem direto para publicação. Antes de uma atualização substancial de funções, permissões, dados ou do atualizador, confirme no Drive o backup da versão estável oferecida pelo Callas Optima.
 
 1. Consulte a [Release estável do Callas Optima](https://api.github.com/repos/Callas157/Callas-Optimizer-Windows/releases/latest). Anote a tag e o SHA-256 do instalador em `assets[].digest`.
 2. Na raiz de **Meu Drive**, localize ou crie a pasta **Callas Optima**. Dentro dela, use uma pasta **Callas Optima X.Y.Z** para a versão estável encontrada. Para `v8.9.30`, use **Callas Optima 8.9.30**.

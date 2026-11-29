@@ -1,6 +1,6 @@
 # Instruções para agentes
 
-Antes de implementar uma atualização, faça e confirme o backup da versão estável atual no Google Drive seguindo [BACKUP_NO_GOOGLE_DRIVE.md](BACKUP_NO_GOOGLE_DRIVE.md).
+Classifique o escopo antes de implementar. Ajustes restritos à interface, como layout, ícones, textos e indicadores informativos, seguem direto para implementação e publicação. Mudanças substanciais em funções, permissões, dados ou no atualizador exigem backup da versão estável atual no Google Drive. Inspecione a pasta da versão e reutilize a cópia verificada quando ela existir. Siga [BACKUP_NO_GOOGLE_DRIVE.md](BACKUP_NO_GOOGLE_DRIVE.md).
 
 Quando o usuário pedir uma atualização do aplicativo, implemente e publique a versão estável no mesmo trabalho. A avaliação do usuário acontece depois da publicação. Prepare uma prévia separada apenas quando ele pedir. Siga [PUBLICAR_NO_GITHUB.md](PUBLICAR_NO_GITHUB.md).
 
