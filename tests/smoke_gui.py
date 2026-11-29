@@ -19,6 +19,10 @@ import windows_actions
 
 app = QApplication(sys.argv)
 app.setStyleSheet(STYLE)
+# Os sensores são simulados aqui para que a consulta em segundo plano
+# não interfira nos processos simulados das ferramentas do Windows.
+temperature_probe = patch("app.read_temperatures", return_value=(None, None, None))
+temperature_probe.start()
 win = MainWindow()
 win.program_updates_checked = True  # Evita concorrência com a verificação simulada mais abaixo.
 win.show()
@@ -616,4 +620,5 @@ with patch('app.confirmar', side_effect=confirm_while_update_starts), \
     start.assert_not_called()
 worker.update_mode = ''
 worker.close()
+temperature_probe.stop()
 print('Execução e relato de tarefas, convivência com a atualização: OK')
