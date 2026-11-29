@@ -1,3 +1,7 @@
+## v8.9.35 — VM do Arch Linux no VirtualBox
+
+- Em **Programas > Laboratório VirtualBox**, a opção **Criar VM do Arch Linux** prepara uma máquina com 8 GiB de RAM, 5 vCPUs, disco dinâmico de 60 GiB em NVMe e boot UEFI. Depois, monte a ISO do Arch Linux na unidade óptica da VM. Requer VirtualBox 7.2 ou superior.
+
 ## v8.9.34 — Painel alinhado e temperaturas
 
 - A visão geral tem título acima do painel, círculos maiores e alinhados, com os números de RAM e armazenamento dentro dos indicadores.

@@ -200,6 +200,41 @@ class VirtualBoxTemplatesTest(unittest.TestCase):
                 v.create_test_vms(Path(folder), lambda msg: None)
             cmd.assert_not_called()
 
+    @patch.object(v, "get_vboxmanage", return_value=Path("VBoxManage.exe"))
+    @patch.object(v, "_registered_names", side_effect=[set(), {"Callas - Arch Linux"}])
+    @patch.object(v, "_run", side_effect=lambda _, command, *args, **kwargs:
+                  "7.2.22r123" if command == "--version" else "")
+    def test_creates_arch_only_with_empty_optical_drive(self, command, names, finder):
+        progress = []
+        with TemporaryDirectory() as folder:
+            result = v.create_arch_vm(Path(folder), lambda msg: None, report_progress=progress.append)
+        calls = [entry.args[1:] for entry in command.call_args_list]
+        creation, = [args for args in calls if args[0] == "createvm"]
+        self.assertIn("ArchLinux_64", creation)
+        change, = [args for args in calls if args[0] == "modifyvm"]
+        for flag, value in (("--memory", "8192"), ("--cpus", "5"), ("--firmware", "efi")):
+            self.assertEqual(change[change.index(flag) + 1], value)
+        disk, = [args for args in calls if args[0] == "createmedium"]
+        self.assertEqual(disk[disk.index("--size") + 1], "61440")
+        self.assertIn(("--add", "pcie", "--controller", "NVMe"), [args[4:8] for args in calls])
+        attachments = [args for args in calls if args[0] == "storageattach"]
+        self.assertEqual(len(attachments), 2)
+        self.assertIn("NVMe", attachments[0])
+        self.assertIn("hdd", attachments[0])
+        self.assertEqual(attachments[1][-4:], ("--type", "dvddrive", "--medium", "emptydrive"))
+        self.assertEqual(progress, sorted(set(progress)))
+        self.assertEqual((progress[0], progress[-1]), (0, 99))
+        self.assertIn("ISO do Arch Linux", result)
+
+    @patch.object(v, "get_vboxmanage", return_value=Path("VBoxManage.exe"))
+    @patch.object(v, "_registered_names", return_value={"Callas - Arch Linux"})
+    @patch.object(v, "_run", return_value="7.2.22r123")
+    def test_existing_arch_vm_is_preserved(self, command, names, finder):
+        with TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(RuntimeError, "Já existe"):
+                v.create_arch_vm(Path(folder), lambda msg: None)
+        command.assert_called_once_with(finder.return_value, "--version")
+
     def test_no_shell_commands_in_source(self):
         s=(ROOT/"src/virtualbox_templates.py").read_text(encoding="utf-8")
         self.assertIn("shell=False", s)

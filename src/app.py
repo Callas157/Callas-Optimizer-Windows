@@ -42,9 +42,9 @@ from gpu_usage import GpuMonitor
 from hardware_temperatures import read_temperatures
 from network_dns import DNS_PROVIDERS, DNS_REVERSALS
 from task_progress import TaskProgressBar
-from virtualbox_templates import create_test_vms, VM_NAMES, get_vboxmanage
+from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.34"
+APP_VERSION = "8.9.35"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -270,13 +270,14 @@ class VirtualBoxTemplateThread(QThread):
     percent = Signal(int)
     result = Signal(bool, str)
 
-    def __init__(self, folder: Path):
+    def __init__(self, folder: Path, *, arch: bool = False):
         super().__init__()
         self.folder = folder
+        self.prepare = create_arch_vm if arch else create_test_vms
 
     def run(self):
         try:
-            message = create_test_vms(self.folder, self.progress.emit, report_progress=self.percent.emit)
+            message = self.prepare(self.folder, self.progress.emit, report_progress=self.percent.emit)
             self.result.emit(True, message)
         except Exception as exc:
             self.result.emit(False, str(exc))
@@ -1377,6 +1378,9 @@ class MainWindow(QMainWindow):
         self.vm_template_button = action_button(
             "PREPARAR / AJUSTAR 2 VMS", self.prepare_virtualbox_templates, True, compact=True)
         lab.addWidget(self.vm_template_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.arch_vm_button = action_button(
+            "Criar VM do Arch Linux", lambda: self.prepare_virtualbox_templates(arch=True), compact=True)
+        lab.addWidget(self.arch_vm_button, alignment=Qt.AlignmentFlag.AlignLeft)
         self.vm_template_progress = TaskProgressBar("Progresso da preparação das VMs")
         self.vm_template_progress.hide()
         lab.addWidget(self.vm_template_progress)
@@ -1777,7 +1781,7 @@ class MainWindow(QMainWindow):
         self.program_updates_status.setText(message)
         self.program_updates_status.show()
 
-    def prepare_virtualbox_templates(self):
+    def prepare_virtualbox_templates(self, *, arch: bool = False):
         if self.update_mode == "install" or (self.vm_template_thread and self.vm_template_thread.isRunning()):
             return
         try:
@@ -1787,7 +1791,8 @@ class MainWindow(QMainWindow):
             self.vm_template_status.show()
             return
         folder = QFileDialog.getExistingDirectory(
-            self, "Escolha o disco ou pasta para as duas VMs",
+            self, "Escolha o disco ou pasta para a VM do Arch Linux" if arch else
+            "Escolha o disco ou pasta para as duas VMs",
             str(Path.home()), QFileDialog.Option.ShowDirsOnly)
         if not folder:
             return
@@ -1803,16 +1808,28 @@ class MainWindow(QMainWindow):
             "Máquinas em execução não serão alteradas. Discos e dados preservados.\n\n"
             "Destino: " + folder
         )
-        if not confirmar(self, "Preparar laboratório Windows 11", info):
+        title = "Preparar laboratório Windows 11"
+        if arch:
+            title = "Criar VM do Arch Linux"
+            info = (
+                f"Criar {ARCH_VM_NAME} no VirtualBox?\n\n"
+                "8 GiB de RAM, 5 vCPUs, VDI dinâmico de 60 GiB em NVMe e UEFI.\n"
+                "Requer VirtualBox 7.2 ou superior. Monte a ISO do Arch Linux "
+                "na unidade óptica da VM após a criação.\n\n"
+                f"Destino: {folder}"
+            )
+        if not confirmar(self, title, info):
             return
         if self.update_mode == "install":
             return
         self.vm_template_button.setEnabled(False)
+        self.arch_vm_button.setEnabled(False)
         self.vm_template_progress.begin()
         self.vm_template_progress.show()
-        self.vm_template_status.setText("Preparando as máquinas no VirtualBox…")
+        self.vm_template_status.setText("Criando a VM do Arch Linux…" if arch else
+                                        "Preparando as máquinas no VirtualBox…")
         self.vm_template_status.show()
-        self.vm_template_thread = VirtualBoxTemplateThread(Path(folder))
+        self.vm_template_thread = VirtualBoxTemplateThread(Path(folder), arch=arch)
         self.vm_template_thread.progress.connect(self.vm_template_status.setText)
         self.vm_template_thread.percent.connect(self.vm_template_progress.advance)
         self.vm_template_thread.result.connect(self.virtualbox_templates_finished)
@@ -1823,8 +1840,9 @@ class MainWindow(QMainWindow):
         self.vm_template_progress.finish(ok)
         self.vm_template_progress.hide()
         self.vm_template_button.setEnabled(True)
+        self.arch_vm_button.setEnabled(True)
         self.vm_template_status.setText(message)
-        self.status_message("Máquinas de teste preparadas." if ok else "Erro ao preparar VMs.")
+        self.status_message("Preparação concluída." if ok else "Erro ao preparar VMs.")
 
     def install_extra(self, app_id: str, upgrade: bool = False):
         app_id = program_key(app_id)

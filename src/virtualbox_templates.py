@@ -1,4 +1,4 @@
-"""Prepara duas VMs de teste no VirtualBox, somente após autorização explícita.
+"""Prepara VMs de teste no VirtualBox, somente após autorização explícita.
 
 Não baixa ISOs nem instala sistemas operacionais. Ajusta apenas CPU e
 compartilhamento das VMs existentes completamente desligadas.
@@ -20,6 +20,9 @@ VM_NAMES = (
     "Callas - Windows 11 Pro",
     "Callas - Windows 11 IoT Enterprise LTSC",
 )
+ARCH_VM_NAME = "Callas - Arch Linux"
+ARCH_RAM_MB = 8192
+ARCH_DISK_MB = 60 * 1024
 RAM_MB = 6144
 CPUS = 5
 VRAM_MB = 128
@@ -212,3 +215,74 @@ def create_test_vms(
            "Não altera pastas compartilhadas configuradas anteriormente.")
     notify(msg)
     return msg
+
+
+def create_arch_vm(
+    base_folder: Path,
+    notify: Callable[[str], None],
+    *,
+    report_progress: Callable[[int], None] | None = None,
+) -> str:
+    """Cria uma VM Arch com disco NVMe e unidade óptica vazia."""
+    if report_progress is not None:
+        report_progress(0)
+    vbox = get_vboxmanage()
+    version = re.match(r"(\d+)\.(\d+)", _run(vbox, "--version").strip())
+    if version is None or tuple(map(int, version.groups())) < (7, 2):
+        raise RuntimeError("Atualize o VirtualBox para 7.2 ou superior para criar a VM com NVMe.")
+
+    base = Path(base_folder).expanduser().resolve(strict=True)
+    if not base.is_dir():
+        raise ValueError("Escolha uma pasta de destino válida.")
+    vm_dir = base / ARCH_VM_NAME
+    if vm_dir.exists() or vm_dir.is_symlink() or ARCH_VM_NAME.casefold() in {
+        name.casefold() for name in _registered_names(vbox)
+    }:
+        raise RuntimeError(f"Já existe uma VM ou pasta '{ARCH_VM_NAME}'.")
+
+    notify(f"Criando {ARCH_VM_NAME}…")
+    vm_id = str(uuid4())
+    disk = vm_dir / f"{ARCH_VM_NAME}.vdi"
+    disk_output = ""
+    registered = False
+    completed = 0
+
+    def advance() -> None:
+        nonlocal completed
+        completed += 1
+        if report_progress is not None:
+            report_progress(completed * 99 // 8)
+
+    def run_step(*args: str, timeout: int = 150) -> str:
+        output = _run(vbox, *args, timeout=timeout)
+        advance()
+        return output
+
+    try:
+        _run(vbox, "createvm", "--name", ARCH_VM_NAME, "--uuid", vm_id,
+             "--ostype", "ArchLinux_64", "--basefolder", str(base), "--register")
+        registered = True
+        advance()
+        run_step("modifyvm", vm_id, "--memory", str(ARCH_RAM_MB), "--cpus", str(CPUS),
+                 "--vram", str(VRAM_MB), "--firmware", "efi", "--graphicscontroller", "vmsvga",
+                 "--ioapic", "on", "--nic1", "nat", "--boot1", "dvd", "--boot2", "disk")
+        run_step("storagectl", vm_id, "--name", "NVMe", "--add", "pcie",
+                 "--controller", "NVMe", "--bootable", "on")
+        disk_output = run_step("createmedium", "disk", "--filename", str(disk),
+                               "--size", str(ARCH_DISK_MB), "--format", "VDI",
+                               "--variant", "Standard", timeout=300)
+        run_step("storageattach", vm_id, "--storagectl", "NVMe", "--port", "0",
+                 "--device", "0", "--type", "hdd", "--medium", str(disk))
+        run_step("storagectl", vm_id, "--name", "SATA", "--add", "sata",
+                 "--controller", "IntelAhci", "--portcount", "1")
+        run_step("storageattach", vm_id, "--storagectl", "SATA", "--port", "0",
+                 "--device", "0", "--type", "dvddrive", "--medium", "emptydrive")
+        if ARCH_VM_NAME not in _registered_names(vbox):
+            raise RuntimeError("O VirtualBox não registrou a máquina virtual.")
+        advance()
+    except Exception as exc:
+        suffix = _rollback_new_vm(vbox, vm_id, disk, disk_output) if registered else ""
+        raise RuntimeError(f"Falha ao preparar {ARCH_VM_NAME}: {exc}\n{suffix}".rstrip()) from exc
+
+    return (f"{ARCH_VM_NAME} criada. No VirtualBox, abra Configurações > Armazenamento, "
+            "anexe a ISO do Arch Linux à unidade óptica e inicie a VM.")
