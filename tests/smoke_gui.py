@@ -177,6 +177,8 @@ assert len(win.all_program_cards) == 12
 assert win.vm_template_button.text() == "PREPARAR / AJUSTAR 2 VMS"
 assert win.arch_vm_button.text() == "Criar VM do Arch Linux"
 assert callable(win.prepare_virtualbox_templates)
+assert win.program_icons["ventoy"].isVisible()
+assert not win.program_icons["ventoy"].pixmap().isNull()
 assert win.ventoy_secure_boot.isChecked()
 usb = UsbDisk(4, "Pendrive de teste", 32 * 1024**3, "test-device", "123", (
     UsbPartition(1, 31 * 1024**3, "G", "volume"),

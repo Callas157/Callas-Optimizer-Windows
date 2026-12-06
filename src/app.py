@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.36"
+APP_VERSION = "8.9.37"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -1293,9 +1293,7 @@ class MainWindow(QMainWindow):
         self.program_icons[app_id].setPixmap(pixmap)
         self.program_icon_sources[app_id] = executable
 
-    def _program_card(self, name: str, icon: str, description: str, action_title: str, action):
-        outer, content = card_layout(compact=True)
-        content.setContentsMargins(13, 10, 13, 10)
+    def _program_heading(self, name: str, icon: str, description: str) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(10)
         img = QLabel()
@@ -1310,7 +1308,12 @@ class MainWindow(QMainWindow):
         details.addWidget(label(description))
         details.addStretch()
         row.addLayout(details, 1)
-        content.addLayout(row)
+        return row
+
+    def _program_card(self, name: str, icon: str, description: str, action_title: str, action):
+        outer, content = card_layout(compact=True)
+        content.setContentsMargins(13, 10, 13, 10)
+        content.addLayout(self._program_heading(name, icon, description))
 
         actions = QHBoxLayout()
         primary = action_button(action_title, action, True, compact=True)
@@ -1414,8 +1417,7 @@ class MainWindow(QMainWindow):
         self.vm_template_status.hide()
         lab.addWidget(self.vm_template_status)
         ventoy_card, ventoy = card_layout(compact=True)
-        ventoy.addWidget(label("Ventoy", "CardTitle"))
-        ventoy.addWidget(label("Prepare um pendrive para iniciar várias ISOs."))
+        ventoy.addLayout(self._program_heading("Ventoy", "ventoy", "Prepare um pendrive para iniciar várias ISOs."))
         self.ventoy_secure_boot = QCheckBox("Preparar para Secure Boot")
         self.ventoy_secure_boot.setChecked(True)
         ventoy.addWidget(self.ventoy_secure_boot)
@@ -2400,6 +2402,8 @@ def main():
             raise RuntimeError("Navegacao incompleta")
         w.goto("clean")
         w.goto("programs")
+        if w.program_icons["ventoy"].pixmap().isNull():
+            raise RuntimeError("Ícone do Ventoy não carregado.")
         w.close()
         return 0
     if os.name != "nt":

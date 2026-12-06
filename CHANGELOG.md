@@ -1,3 +1,7 @@
+## v8.9.37 — Ícone oficial do Ventoy
+
+- O cartão **Programas > Ventoy** exibe o ícone oficial do Ventoy ao lado do nome, no mesmo padrão dos outros aplicativos.
+
 ## v8.9.36 — Pendrive Ventoy na aba Programas
 
 - **Programas > Ventoy** prepara um pendrive USB ou atualiza um Ventoy existente preservando as ISOs. A versão estável oficial é baixada e conferida por SHA-256 em cada operação.
