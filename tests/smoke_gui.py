@@ -15,6 +15,7 @@ from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFrame, QLabel, QProgressBar, QPushButton, QSpinBox, QSplitter, QWidget
 from app import MainWindow, STYLE
+from ventoy_usb import EFI_PARTITION_SIZE, UsbDisk, UsbPartition
 import windows_actions
 
 app = QApplication(sys.argv)
@@ -176,6 +177,31 @@ assert len(win.all_program_cards) == 12
 assert win.vm_template_button.text() == "PREPARAR / AJUSTAR 2 VMS"
 assert win.arch_vm_button.text() == "Criar VM do Arch Linux"
 assert callable(win.prepare_virtualbox_templates)
+assert win.ventoy_secure_boot.isChecked()
+usb = UsbDisk(4, "Pendrive de teste", 32 * 1024**3, "test-device", "123", (
+    UsbPartition(1, 31 * 1024**3, "G", "volume"),
+    UsbPartition(2, EFI_PARTITION_SIZE, "", ""),
+))
+with patch("app.log_action") as ventoy_log, patch("app.admin", return_value=True), \
+        patch("app.list_usb_disks", return_value=[usb]), \
+        patch("app.QInputDialog.getItem", return_value=(usb.description, True)), \
+        patch("app.confirmar", return_value=True) as consent, \
+        patch("app.prepare_ventoy_usb", return_value="Ventoy atualizado.") as write_usb:
+    win.ventoy_update.click()
+    assert not win.ventoy_prepare.isEnabled() and not win.ventoy_update.isEnabled()
+    win.install_update()
+    assert "tarefa em andamento" in win.update_note.text()
+    deadline = time.monotonic() + 5
+    while win.ventoy_thread is not None and time.monotonic() < deadline:
+        app.processEvents()
+        time.sleep(.01)
+    assert win.ventoy_thread is None
+    assert win.ventoy_prepare.isEnabled() and win.ventoy_progress.value() == 100
+    assert win.ventoy_status.text() == "Ventoy atualizado."
+    assert usb.description in consent.call_args.args[2]
+    assert write_usb.call_args.args == (usb,)
+    assert write_usb.call_args.kwargs["update"] and write_usb.call_args.kwargs["secure_boot"]
+    ventoy_log.assert_called_once_with("ventoy", "Ventoy atualizado.")
 assert all(not card is None for card in win.all_program_cards)
 assert win.chatgpt_card in win.all_program_cards
 assert win.codex_card in win.all_program_cards

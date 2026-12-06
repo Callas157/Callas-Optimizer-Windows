@@ -1,3 +1,9 @@
+## v8.9.36 — Pendrive Ventoy na aba Programas
+
+- **Programas > Ventoy** prepara um pendrive USB ou atualiza um Ventoy existente preservando as ISOs. A versão estável oficial é baixada e conferida por SHA-256 em cada operação.
+- **Preparar para Secure Boot** vem marcado. O Callas configura a validação de assinaturas do Ventoy e oferece o guia para cadastrar o certificado no primeiro boot, quando solicitado.
+- A interface mostra o progresso e registra o resultado. A identidade do pendrive é conferida novamente antes de gravar.
+
 ## v8.9.35 — VM do Arch Linux no VirtualBox
 
 - Em **Programas > Laboratório VirtualBox**, a opção **Criar VM do Arch Linux** prepara uma máquina com 8 GiB de RAM, 5 vCPUs, disco dinâmico de 60 GiB em NVMe e boot UEFI. Depois, monte a ISO do Arch Linux na unidade óptica da VM. Requer VirtualBox 7.2 ou superior.

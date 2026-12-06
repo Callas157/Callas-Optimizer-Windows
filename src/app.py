@@ -20,7 +20,7 @@ from PySide6.QtCore import QByteArray, QEvent, QFileInfo, QRect, QRectF, QSettin
 from PySide6.QtGui import QBrush, QColor, QConicalGradient, QIcon, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QDialog, QFileDialog, QFileIconProvider, QFrame, QGridLayout, QHBoxLayout,
+    QApplication, QCheckBox, QDialog, QFileDialog, QFileIconProvider, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
     QLabel, QLayout, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
     QScrollArea, QSizePolicy, QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
@@ -31,7 +31,8 @@ from cleaner import (
 )
 from windows_actions import (
     ACTIONS, BY_ROUTE, HOME as ACTION_HOME, MAX_SHUTDOWN_MINUTES, PROFILE_MISMATCH, ElevatedAction,
-    admin, applied_action_backups, desktop_user_matches, dns_provider_status, edge_installed, remaining_shutdown_minutes,
+    admin, applied_action_backups, desktop_user_matches, dns_provider_status, edge_installed, log_action,
+    remaining_shutdown_minutes,
     worker as run_windows_action,
 )
 from extra_installers import (
@@ -42,9 +43,10 @@ from gpu_usage import GpuMonitor
 from hardware_temperatures import read_temperatures
 from network_dns import DNS_PROVIDERS, DNS_REVERSALS
 from task_progress import TaskProgressBar
+from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.35"
+APP_VERSION = "8.9.36"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -235,6 +237,7 @@ def confirmar(parent, titulo: str, mensagem: str, padrao_sim: bool = False) -> b
     """Caixa de confirmacao PT-BR independente do pacote de traducoes Qt."""
     caixa = QMessageBox(parent)
     caixa.setWindowTitle(titulo)
+    caixa.setTextFormat(Qt.TextFormat.PlainText)
     caixa.setText(mensagem)
     caixa.setIcon(QMessageBox.Icon.Question)
     botao_sim = caixa.addButton("Sim", QMessageBox.ButtonRole.YesRole)
@@ -281,6 +284,28 @@ class VirtualBoxTemplateThread(QThread):
             self.result.emit(True, message)
         except Exception as exc:
             self.result.emit(False, str(exc))
+
+
+class VentoyThread(QThread):
+    progress = Signal(str, int)
+    result = Signal(object, str)
+
+    def __init__(self, parent, *, target=None, update=False, secure_boot=True):
+        super().__init__(parent)
+        self.target = target
+        self.update = update
+        self.secure_boot = secure_boot
+
+    def run(self):
+        try:
+            if self.target is None:
+                result = list_usb_disks()
+            else:
+                result = prepare_ventoy_usb(self.target, update=self.update, secure_boot=self.secure_boot,
+                                            report=self.progress.emit)
+            self.result.emit(result, "")
+        except Exception as exc:
+            self.result.emit(None, str(exc))
 
 
 class BraveExtensionsThread(QThread):
@@ -715,6 +740,7 @@ class MainWindow(QMainWindow):
         self.dns_status_result.connect(self.update_dns_actions)
         self.extra_installer: ExtraInstallerThread | None = None
         self.vm_template_thread: VirtualBoxTemplateThread | None = None
+        self.ventoy_thread: VentoyThread | None = None
         self.checking_program_updates = False
         self.program_updates_checked = False
         self.program_updates_result.connect(self.program_updates_done)
@@ -1387,6 +1413,25 @@ class MainWindow(QMainWindow):
         self.vm_template_status = compact_status()
         self.vm_template_status.hide()
         lab.addWidget(self.vm_template_status)
+        ventoy_card, ventoy = card_layout(compact=True)
+        ventoy.addWidget(label("Ventoy", "CardTitle"))
+        ventoy.addWidget(label("Prepare um pendrive para iniciar várias ISOs."))
+        self.ventoy_secure_boot = QCheckBox("Preparar para Secure Boot")
+        self.ventoy_secure_boot.setChecked(True)
+        ventoy.addWidget(self.ventoy_secure_boot)
+        self.ventoy_prepare = action_button("Preparar pendrive", lambda: self.scan_ventoy_usb(False),
+                                            True, compact=True)
+        self.ventoy_update = action_button("Atualizar Ventoy", lambda: self.scan_ventoy_usb(True), compact=True)
+        for button in (self.ventoy_prepare, self.ventoy_update):
+            ventoy.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.ventoy_progress = TaskProgressBar("Progresso da preparação do pendrive")
+        self.ventoy_progress.hide()
+        ventoy.addWidget(self.ventoy_progress)
+        self.ventoy_status = compact_status()
+        self.ventoy_status.hide()
+        ventoy.addWidget(self.ventoy_status)
+        ventoy.addWidget(action_button("Guia de Secure Boot", lambda: webbrowser.open(SECURE_BOOT_GUIDE),
+                                       compact=True), alignment=Qt.AlignmentFlag.AlignLeft)
         openai_card, openai_box = card_layout(compact=True)
         openai_box.addWidget(label("ChatGPT e Codex", "CardTitle"))
         openai_box.addWidget(label(
@@ -1416,7 +1461,7 @@ class MainWindow(QMainWindow):
         box.addWidget(self.extensions_progress)
         self.extensions_status = compact_status()
         box.addWidget(self.extensions_status)
-        col.addWidget(CompactGrid([lab_card, openai_card, c]))
+        col.addWidget(CompactGrid([ventoy_card, lab_card, openai_card, c]))
         col.addStretch(1)
         self.refresh_program_cards()
 
@@ -1844,6 +1889,80 @@ class MainWindow(QMainWindow):
         self.vm_template_status.setText(message)
         self.status_message("Preparação concluída." if ok else "Erro ao preparar VMs.")
 
+    def set_ventoy_busy(self, busy: bool):
+        for control in (self.ventoy_prepare, self.ventoy_update, self.ventoy_secure_boot):
+            control.setEnabled(not busy)
+
+    def scan_ventoy_usb(self, update: bool):
+        if self.ventoy_thread is not None or self.update_mode == "install":
+            return
+        if not admin():
+            self.show_ventoy_progress("Abra o Callas com permissão de administrador.", -1)
+            return
+        self.set_ventoy_busy(True)
+        self.show_ventoy_progress("Localizando pendrives USB…", -1)
+        thread = VentoyThread(self, update=update, secure_boot=self.ventoy_secure_boot.isChecked())
+        self.ventoy_thread = thread
+        thread.result.connect(self.choose_ventoy_usb)
+        thread.finished.connect(thread.deleteLater)
+        thread.start()
+
+    @Slot(object, str)
+    def choose_ventoy_usb(self, disks, error: str):
+        update = self.ventoy_thread.update
+        secure_boot = self.ventoy_thread.secure_boot
+        self.ventoy_thread = None
+        self.set_ventoy_busy(False)
+        if error:
+            self.show_ventoy_progress(error, -1)
+            return
+        if update:
+            disks = [disk for disk in disks if disk.ventoy_volume()]
+        if not disks:
+            message = ("Nenhum pendrive Ventoy disponível para atualização." if scan.update else
+                       "Nenhum pendrive USB gravável disponível.")
+            self.show_ventoy_progress(message, -1)
+            return
+        candidates = {disk.description: disk for disk in disks}
+        title = "Atualizar Ventoy" if update else "Preparar pendrive Ventoy"
+        selected, accepted = QInputDialog.getItem(self, title, "Selecione o pendrive USB:",
+                                                  list(candidates), 0, False)
+        if not accepted or self.update_mode == "install":
+            self.ventoy_status.hide()
+            return
+        details = ("Atualizar o Ventoy e preservar as ISOs?" if update else
+                   "Instalar o Ventoy e apagar os dados deste pendrive?")
+        policy = "Preparar para Secure Boot." if secure_boot else "Suporte a Secure Boot desativado."
+        if not confirmar(self, title, f"{details}\n\n{selected}\n{policy}"):
+            self.ventoy_status.hide()
+            return
+        if self.update_mode == "install" or self.ventoy_thread is not None:
+            return
+        self.set_ventoy_busy(True)
+        self.ventoy_progress.begin()
+        self.ventoy_progress.show()
+        thread = VentoyThread(self, target=candidates[selected], update=update, secure_boot=secure_boot)
+        self.ventoy_thread = thread
+        thread.progress.connect(self.show_ventoy_progress)
+        thread.result.connect(self.ventoy_finished)
+        thread.finished.connect(thread.deleteLater)
+        thread.start()
+
+    @Slot(str, int)
+    def show_ventoy_progress(self, message: str, percent: int):
+        self.ventoy_progress.advance(percent)
+        self.ventoy_status.setText(message)
+        self.ventoy_status.show()
+
+    @Slot(object, str)
+    def ventoy_finished(self, result, error: str):
+        self.ventoy_thread = None
+        self.set_ventoy_busy(False)
+        self.ventoy_progress.finish(not error)
+        self.show_ventoy_progress(error or result, -1)
+        self.status_message("A operação do Ventoy falhou." if error else "Pendrive Ventoy pronto.")
+        log_action("ventoy", error or result)
+
     def install_extra(self, app_id: str, upgrade: bool = False):
         app_id = program_key(app_id)
         if self.installing_program or (self.extra_installer and self.extra_installer.isRunning()):
@@ -2138,6 +2257,7 @@ class MainWindow(QMainWindow):
         if (self.installing_program or (self.cleaner and self.cleaner.isRunning()) or
                 (self.extensions_job and self.extensions_job.isRunning()) or
                 (self.vm_template_thread and self.vm_template_thread.isRunning()) or
+                self.ventoy_thread is not None or
                 self.native_timer is not None):
             self.update_note.setText("Conclua a tarefa em andamento antes de instalar a atualização.")
             return
@@ -2191,6 +2311,10 @@ class MainWindow(QMainWindow):
         self._refresh_home_layout()
 
     def closeEvent(self, event):
+        if self.ventoy_thread is not None:
+            QMessageBox.information(self, "Ventoy em andamento", "Aguarde a operação do pendrive antes de fechar.")
+            event.ignore()
+            return
         if self.vm_template_thread and self.vm_template_thread.isRunning():
             QMessageBox.information(self, "VMs em preparação",
                                     "Conclua a preparação das máquinas antes de fechar.")
