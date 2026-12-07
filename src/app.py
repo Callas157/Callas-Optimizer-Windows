@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.38"
+APP_VERSION = "8.9.39"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -875,10 +875,13 @@ class MainWindow(QMainWindow):
         self.storage_ring = MetricRing("Disco", "Armazenamento do sistema", thermal=True)
         self.metric_rings = (self.memory_ring, self.cpu_ring, self.gpu_ring, self.storage_ring)
         self.metric_row = QHBoxLayout()
-        self.metric_row.addStretch()
-        for ring in self.metric_rings:
+        for index, ring in enumerate(self.metric_rings):
+            if index:
+                self.metric_row.addStretch(3)
+            else:
+                self.metric_row.addStretch(1)
             self.metric_row.addWidget(ring, alignment=Qt.AlignmentFlag.AlignVCenter)
-        self.metric_row.addStretch()
+        self.metric_row.addStretch(1)
         self.hero_row.addLayout(self.metric_row, 1)
 
         self.hero_art = phoenix_art()
@@ -1077,7 +1080,7 @@ class MainWindow(QMainWindow):
             self.hero_phoenix.setPixmap(self.hero_art.scaled(
                 art_width, 210, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation,
             ))
-        gap = 12 if compact else 20
+        gap = 12 if compact else 32
         art_space = 0 if compact else self.hero_phoenix.pixmap().width() + self.hero_row.spacing()
         ring_space = content_width - 46 - art_space
         ring_size = min(152, (ring_space - 3 * gap) // len(self.metric_rings))

@@ -1,3 +1,7 @@
+## v8.9.39 — Espaçamento dos indicadores
+
+- Distribui os quatro círculos pela largura disponível com espaços uniformes e margens laterais menores, mantendo o tamanho compacto e a adaptação a janelas menores.
+
 ## v8.9.38 — Indicadores compactos e coleta mais rápida
 
 - Reduz o tamanho máximo dos círculos de 192 para 152 px, preservando o desenho.

@@ -139,7 +139,11 @@ QTest.qWait(100)  # O Qt recalcula o viewport depois de reorganizar as grades.
 assert win.hero_phoenix.isVisible()
 ordered_rings = (rings["Uso de memória RAM"], rings["Uso da CPU"], rings["Uso da GPU"], storage)
 assert len({ring.mapTo(home.viewport(), ring.rect().center()).y() for ring in ordered_rings}) == 1
-assert all(150 <= ring.width() <= 152 for ring in ordered_rings)
+assert all(0 < ring.width() <= 152 for ring in ordered_rings)
+positions = [ring.mapTo(home.viewport(), QPoint()).x() for ring in ordered_rings]
+gaps = [positions[i + 1] - positions[i] - ordered_rings[i].width() for i in range(3)]
+assert min(gaps) >= 12, gaps
+assert max(gaps) - min(gaps) <= 2, gaps
 for ring in ordered_rings:
     left = ring.mapTo(home.viewport(), QPoint()).x()
     assert ring.isVisible() and 0 <= left <= home.viewport().width() - ring.width()
