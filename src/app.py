@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.39"
+APP_VERSION = "8.9.40"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -1020,7 +1020,10 @@ class MainWindow(QMainWindow):
         self.next_temperature_refresh = now + (5 if first_sample and adapter is None else 10)
 
         def check():
-            temperatures = read_temperatures(adapter)
+            try:
+                temperatures = read_temperatures(adapter)
+            except Exception:
+                temperatures = (None, None, None)
             try:
                 self.temperature_result.emit(adapter, temperatures)
             except RuntimeError:

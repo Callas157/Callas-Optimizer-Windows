@@ -1,3 +1,9 @@
+## v8.9.40 — Leitura da temperatura da CPU
+
+- Aceita sensores identificados do OpenHardwareMonitor além do LibreHardwareMonitor e ACPI da CPU.
+- Amplia o limite de tempo da consulta em segundo plano e evita que uma falha da GPU descarte a leitura de CPU e disco.
+- Libera a coleta para novas tentativas se ocorrer uma exceção inesperada, sem inventar temperaturas.
+
 ## v8.9.39 — Espaçamento dos indicadores
 
 - Distribui os quatro círculos pela largura disponível com espaços uniformes e margens laterais menores, mantendo o tamanho compacto e a adaptação a janelas menores.

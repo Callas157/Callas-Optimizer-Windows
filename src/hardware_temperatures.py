@@ -15,13 +15,16 @@ from extra_installers import powershell_env, powershell_path
 _SENSOR_QUERY = r"""
 $cpu = $null
 $disk = $null
-try {
-    $sensors = @(Get-CimInstance -Namespace root/LibreHardwareMonitor -ClassName Sensor -Filter "SensorType = 'Temperature'" -OperationTimeoutSec 3 -ErrorAction Stop |
+foreach ($namespace in @('root/LibreHardwareMonitor', 'root/OpenHardwareMonitor')) {
+    try {
+    $sensors = @(Get-CimInstance -Namespace $namespace -ClassName Sensor -Filter "SensorType = 'Temperature'" -OperationTimeoutSec 3 -ErrorAction Stop |
         Where-Object { $_.Identifier -match '^/(intelcpu|amdcpu|cpu)/' -and $_.Value -gt 0 -and $_.Value -le 150 })
     $package = @($sensors | Where-Object { $_.Name -match 'package|tctl|tdie|cpu die' })
     if ($package.Count) { $sensors = $package }
     $cpu = ($sensors | Measure-Object -Property Value -Maximum).Maximum
-} catch {}
+    if ($null -ne $cpu) { break }
+    } catch {}
+}
 if ($null -eq $cpu) {
     try {
         $zones = Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -OperationTimeoutSec 3 -ErrorAction Stop
@@ -97,7 +100,7 @@ def _cpu_and_disk() -> tuple[float | None, float | None]:
         result = subprocess.run(
             [str(powershell_path()), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", _SENSOR_QUERY],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace",
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=powershell_env(), timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), env=powershell_env(), timeout=25,
         )
         values = json.loads(result.stdout) if result.returncode == 0 else None
     except (OSError, ValueError, subprocess.SubprocessError):
@@ -110,6 +113,9 @@ def _cpu_and_disk() -> tuple[float | None, float | None]:
 def read_temperatures(adapter: tuple[int, int, int] | None) -> tuple[float | None, float | None, float | None]:
     if os.name != "nt":
         return None, None, None
-    gpu = _gpu_temperature(adapter) if adapter is not None else None
     cpu, disk = _cpu_and_disk()
+    try:
+        gpu = _gpu_temperature(adapter) if adapter is not None else None
+    except (OSError, ValueError, OverflowError):
+        gpu = None
     return cpu, gpu, disk

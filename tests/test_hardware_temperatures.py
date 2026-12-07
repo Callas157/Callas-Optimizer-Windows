@@ -22,6 +22,12 @@ class HardwareTemperatureTest(unittest.TestCase):
             run.side_effect = subprocess.TimeoutExpired("powershell", 10)
             self.assertEqual(sensors._cpu_and_disk(), (None, None))
 
+    def test_gpu_failure_does_not_discard_cpu_temperature(self):
+        with patch.object(sensors.os, "name", "nt"), \
+                patch.object(sensors, "_cpu_and_disk", return_value=(59.0, 35.0)), \
+                patch.object(sensors, "_gpu_temperature", side_effect=OSError):
+            self.assertEqual(sensors.read_temperatures((1, 2, 0)), (59.0, None, 35.0))
+
     def test_gpu_temperature_uses_active_adapter_and_converts_tenths_of_a_degree(self):
         def open_adapter(pointer):
             opened = ctypes.cast(pointer, ctypes.POINTER(sensors._OpenAdapter)).contents
