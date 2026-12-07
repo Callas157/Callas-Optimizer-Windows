@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.37"
+APP_VERSION = "8.9.38"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -618,6 +618,8 @@ class MetricRing(QWidget):
         self._update_description()
 
     def set_usage(self, percent: int | None, detail: str = ""):
+        if (percent, detail) == (self.percent, self.detail):
+            return
         self.percent = percent
         self.detail = detail
         self._update_description()
@@ -723,6 +725,7 @@ class MainWindow(QMainWindow):
     dns_status_result = Signal(int, object)
     program_updates_result = Signal(object, bool)
     temperature_result = Signal(object, object)
+    gpu_result = Signal(object, object)
 
     def __init__(self):
         super().__init__()
@@ -943,6 +946,9 @@ class MainWindow(QMainWindow):
 
         self._cpu_snapshot = None
         self.gpu_monitor = GpuMonitor()
+        self.gpu_pending = False
+        self.gpu_adapter = None
+        self.gpu_result.connect(self.update_gpu_metrics)
         self.temperature_pending = False
         self.next_temperature_refresh = 0.0
         self.temperature_adapter = None
@@ -958,10 +964,7 @@ class MainWindow(QMainWindow):
     def refresh_system_metrics(self):
         if os.name == "nt":
             self._refresh_windows_metrics()
-        gpu_percent = self.gpu_monitor.sample()
-        if self.gpu_monitor.adapter != self.temperature_adapter:
-            self.gpu_ring.set_temperature(None)
-        self.gpu_ring.set_usage(gpu_percent, "Sem dados" if gpu_percent is None else "")
+        self._refresh_gpu_metrics()
         if os.name == "nt":
             self._refresh_temperatures()
         drive = Path(os.environ.get("SystemDrive", "C:") + "\\") if os.name == "nt" else Path.home()
@@ -975,9 +978,38 @@ class MainWindow(QMainWindow):
             total_gib = usage.total / 1024 ** 3
             self.storage_ring.set_usage(occupied, f"{free_gib:.1f} GB livres\nde {total_gib:.1f} GB")
 
+    def _refresh_gpu_metrics(self):
+        if self.gpu_pending:
+            return
+        self.gpu_pending = True
+        monitor = self.gpu_monitor
+
+        def check():
+            try:
+                percent = monitor.sample()
+                adapter = monitor.adapter
+            except Exception:
+                percent, adapter = None, None
+            try:
+                self.gpu_result.emit(percent, adapter)
+            except RuntimeError:
+                monitor.close()
+
+        threading.Thread(target=check, daemon=True).start()
+
+    @Slot(object, object)
+    def update_gpu_metrics(self, percent, adapter):
+        self.gpu_pending = False
+        self.gpu_adapter = adapter
+        if adapter != self.temperature_adapter:
+            self.gpu_ring.set_temperature(None)
+        self.gpu_ring.set_usage(percent, "Sem dados" if percent is None else "")
+        if os.name == "nt" and self.home_timer.isActive():
+            self._refresh_temperatures()
+
     def _refresh_temperatures(self):
         now = monotonic()
-        adapter = self.gpu_monitor.adapter
+        adapter = self.gpu_adapter
         if self.temperature_pending or now < self.next_temperature_refresh:
             return
         self.temperature_pending = True
@@ -999,8 +1031,12 @@ class MainWindow(QMainWindow):
         self.temperature_adapter = adapter
         cpu, gpu, disk = temperatures
         self.cpu_ring.set_temperature(cpu)
-        self.gpu_ring.set_temperature(gpu if adapter == self.gpu_monitor.adapter else None)
+        self.gpu_ring.set_temperature(gpu if adapter == self.gpu_adapter else None)
         self.storage_ring.set_temperature(disk)
+
+    def _prime_cpu_metrics(self):
+        if os.name == "nt" and self.home_timer.isActive():
+            self._refresh_windows_metrics()
 
     def _refresh_windows_metrics(self):
         kernel = ctypes.windll.kernel32
@@ -1044,7 +1080,7 @@ class MainWindow(QMainWindow):
         gap = 12 if compact else 20
         art_space = 0 if compact else self.hero_phoenix.pixmap().width() + self.hero_row.spacing()
         ring_space = content_width - 46 - art_space
-        ring_size = min(192, (ring_space - 3 * gap) // len(self.metric_rings))
+        ring_size = min(152, (ring_space - 3 * gap) // len(self.metric_rings))
         layout = self.hero_heading if compact else self.hero_row
         if layout.indexOf(self.hero_phoenix) < 0:
             self.hero_heading.removeWidget(self.hero_phoenix)
@@ -1574,9 +1610,9 @@ class MainWindow(QMainWindow):
         if route == "home":
             self.refresh_system_metrics()
             self.home_timer.start()
+            QTimer.singleShot(250, self._prime_cpu_metrics)
         else:
             self.home_timer.stop()
-            self.gpu_monitor.close()
             self._cpu_snapshot = None
         if route == "shutdown":
             self.refresh_shutdown_timer()
@@ -2342,7 +2378,8 @@ class MainWindow(QMainWindow):
             return
         self.shutdown_countdown.stop()
         self.home_timer.stop()
-        self.gpu_monitor.close()
+        if not self.gpu_pending:
+            self.gpu_monitor.close()
         event.accept()
 
 

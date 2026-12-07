@@ -1,3 +1,9 @@
+## v8.9.38 — Indicadores compactos e coleta mais rápida
+
+- Reduz o tamanho máximo dos círculos de 192 para 152 px, preservando o desenho.
+- Coleta a GPU fora da thread da interface, evita coletas simultâneas e antecipa a primeira leitura da CPU.
+- Evita redesenhos quando os valores não mudam.
+
 ## v8.9.37 — Ícone oficial do Ventoy
 
 - O cartão **Programas > Ventoy** exibe o ícone oficial do Ventoy ao lado do nome, no mesmo padrão dos outros aplicativos.

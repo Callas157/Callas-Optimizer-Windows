@@ -59,11 +59,10 @@ with patch("app.shutil.disk_usage", return_value=disk_usage):
 with patch("app.shutil.disk_usage", side_effect=OSError):
     win.refresh_system_metrics()
     assert storage.isVisible() and storage.percent is None
-with patch.object(win.gpu_monitor, "sample", return_value=52), patch("app.os", os), \
-        patch.object(win, "_refresh_windows_metrics"):
-    win.refresh_system_metrics()
-    if os.name == "nt":
-        assert rings["Uso da GPU"].percent == 52
+# GPU sampling is asynchronous; verify the GUI-side result independently.
+win.update_gpu_metrics(52, None)
+assert rings["Uso da GPU"].percent == 52
+
 
 update_buttons = [button for button in win.findChildren(QPushButton)
                   if button.text() in ("Verificar atualização", "VERIFICAR AGORA", "Atualizações do Callas")]
@@ -140,7 +139,7 @@ QTest.qWait(100)  # O Qt recalcula o viewport depois de reorganizar as grades.
 assert win.hero_phoenix.isVisible()
 ordered_rings = (rings["Uso de memória RAM"], rings["Uso da CPU"], rings["Uso da GPU"], storage)
 assert len({ring.mapTo(home.viewport(), ring.rect().center()).y() for ring in ordered_rings}) == 1
-assert all(ring.width() >= 150 for ring in ordered_rings)
+assert all(150 <= ring.width() <= 152 for ring in ordered_rings)
 for ring in ordered_rings:
     left = ring.mapTo(home.viewport(), QPoint()).x()
     assert ring.isVisible() and 0 <= left <= home.viewport().width() - ring.width()
