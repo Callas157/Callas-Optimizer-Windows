@@ -1,3 +1,7 @@
+## v8.9.44 — Ícone correto do CurseForge
+
+- Substitui o desenho genérico pela marca oficial do CurseForge (bigorna estilizada), mantendo o restante da interface intacto.
+
 ## v8.9.43 — CurseForge Standalone
 
 - Adiciona o instalador oficial CurseForge Standalone para Windows, sem usar o pacote integrado ao Overwolf.
