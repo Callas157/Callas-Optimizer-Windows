@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.40"
+APP_VERSION = "8.9.41"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -1433,10 +1433,17 @@ class MainWindow(QMainWindow):
         self.virtualbox_card = self._program_card(
             "Oracle VirtualBox", "virtualbox", "Crie e execute máquinas virtuais no Windows", "Instalar",
             lambda: self.install_extra("virtualbox"))
+        self.eartrumpet_card = self._program_card(
+            "EarTrumpet", "eartrumpet", "Mixer de volume por aplicativo", "Instalar",
+            lambda: self.install_extra("eartrumpet"))
+        self.windhawk_card = self._program_card(
+            "Windhawk", "windhawk", "Personalização do Windows por mods opcionais", "Instalar",
+            lambda: self.install_extra("windhawk"))
         self.all_program_cards = [
             self.brave_card, self.nvidia_card, self.discord_card, self.steam_card,
             self.epic_card, self.wise_card, self.virtualbox_card, self.medal_card,
             self.lghub_card, self.spotify_card, self.chatgpt_card, self.codex_card,
+            self.eartrumpet_card, self.windhawk_card,
         ]
         col.addWidget(CompactGrid(self.all_program_cards))
         lab_card, lab = card_layout(compact=True)
@@ -2032,7 +2039,10 @@ class MainWindow(QMainWindow):
             self.refresh_program_cards()
             return
         message = (f"Verificar e atualizar {name} pela fonte oficial?" if upgrade else
-                   f"Instalar {name}? A assinatura digital será conferida antes da execução.")
+                   (f"Instalar {name} pelo WinGet oficial? Nenhum mod será ativado automaticamente."
+                    if app_id == "windhawk" else
+                    f"Instalar {name} pelo WinGet oficial?" if app_id == "eartrumpet" else
+                    f"Instalar {name}? A assinatura digital será conferida antes da execução."))
         if not confirmar(self, "Instalador oficial", message):
             return
         if self.update_mode == "install":

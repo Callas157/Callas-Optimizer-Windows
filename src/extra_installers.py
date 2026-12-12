@@ -30,7 +30,19 @@ CHATGPT_STORE_ID = "9PLM9XGG6VKS"
 SPOTIFY_PACKAGE = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0"
 SPOTIFY_STORE_ID = "9NCBCSZSJRSB"
 
+EARTRUMPET_PACKAGE = "40459File-New-Project.EarTrumpet_725pr5jq8wr8a"
+
 CATALOG = {
+    "eartrumpet": {
+        "name": "EarTrumpet",
+        "website": "https://github.com/File-New-Project/EarTrumpet",
+        "winget_only": True,
+    },
+    "windhawk": {
+        "name": "Windhawk",
+        "website": "https://windhawk.net/",
+        "winget_only": True,
+    },
     "brave": {
         "name": "Brave Browser",
         "url": "https://github.com/brave/brave-browser/releases/latest/download/BraveBrowserStandaloneSetup.exe",
@@ -123,6 +135,8 @@ CATALOG = {
 }
 
 WINGET_IDS = {
+    "eartrumpet": "File-New-Project.EarTrumpet",
+    "windhawk": "RamenSoftware.Windhawk",
     "brave": "Brave.Brave", "discord": "Discord.Discord", "steam": "Valve.Steam",
     "epic": "EpicGames.EpicGamesLauncher", "wise": "WiseCleaner.WiseProgramUninstaller",
     "lghub": "Logitech.GHUB", "spotify": "Spotify.Spotify",
@@ -130,6 +144,8 @@ WINGET_IDS = {
 }
 
 PROGRAM_PATHS = {
+    "eartrumpet": (),
+    "windhawk": (r"Windhawk\windhawk.exe",),
     "brave": (r"BraveSoftware\Brave-Browser\Application\brave.exe",),
     "nvidia": (r"NVIDIA Corporation\NVIDIA App\CEF\NVIDIA App.exe",),
     "discord": (r"Discord\app-*\Discord.exe",),
@@ -232,6 +248,8 @@ def _installed_store_program(package: str, application: str) -> str | None:
 def installed_program(app_id: str) -> Path | str | None:
     if os.name != "nt":
         return None
+    if app_id == "eartrumpet":
+        return _installed_store_program(EARTRUMPET_PACKAGE, "EarTrumpet")
     if app_id == "chatgpt":
         return _installed_store_program(CHATGPT_PACKAGE, "App")
     if app_id == "steam":
@@ -354,6 +372,8 @@ def upgrade_program(app_id: str, notify) -> str:
                 _check_setup_exit(result.returncode)
                 return "Atualização pelo WinGet concluída."
 
+    if CATALOG[app_id].get("winget_only"):
+        raise RuntimeError("WinGet indisponível para atualização. Confira o site oficial.")
     download_and_open(app_id, notify)
     return "Instalador oficial concluído."
 
@@ -522,6 +542,16 @@ def download_and_open(app_id: str, notify) -> None:
     if app_id == "nvidia":
         _check_nvidia_gpu()
     app = CATALOG[app_id].copy()
+    if app.get("winget_only"):
+        notify("Instalando pelo WinGet…", -1)
+        result = subprocess.run(
+            [str(winget_path()), "install", "--id", WINGET_IDS[app_id], "--exact",
+             "--source", "winget", "--accept-package-agreements",
+             "--accept-source-agreements", "--disable-interactivity"],
+            stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, shell=False,
+        )
+        _check_setup_exit(result.returncode, app_id)
+        return
     expected_sha256 = None
     if app_id == "nvidia":
         notify("Consultando a versão oficial da NVIDIA…", -1)

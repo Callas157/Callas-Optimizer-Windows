@@ -35,6 +35,9 @@ class ExtraInstallersTest(unittest.TestCase):
 
     def test_official_https_only(self):
         for app in CATALOG.values():
+            if app.get("winget_only"):
+                self.assertTrue(app["website"].startswith("https://"))
+                continue
             self.assertTrue(_safe_https(app["url"], app["hosts"]))
             self.assertFalse(_safe_https(app["url"].replace("https://", "http://"), app["hosts"]))
             self.assertFalse(_safe_https("https://phishing.invalid/" + app["url"], app["hosts"]))

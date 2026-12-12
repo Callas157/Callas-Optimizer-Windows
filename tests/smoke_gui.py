@@ -176,7 +176,11 @@ win.goto('clean')
 assert win.stack.currentWidget() is win.pages['clean']
 win.goto('programs')
 assert win.stack.currentWidget() is win.pages['programs']
-assert len(win.all_program_cards) == 12
+assert len(win.all_program_cards) == 14
+assert win.eartrumpet_card in win.all_program_cards
+assert win.windhawk_card in win.all_program_cards
+for key in ('eartrumpet', 'windhawk'):
+    assert not win.program_icons[key].pixmap().isNull()
 assert win.vm_template_button.text() == "PREPARAR / AJUSTAR 2 VMS"
 assert win.arch_vm_button.text() == "Criar VM do Arch Linux"
 assert callable(win.prepare_virtualbox_templates)

@@ -1,3 +1,8 @@
+## v8.9.41 — EarTrumpet e Windhawk
+
+- Adiciona EarTrumpet e Windhawk à Central de aplicativos, com instalação e atualização via WinGet, ícones e detecção de instalação.
+- Nenhum mod do Windhawk é instalado ou ativado automaticamente.
+
 ## v8.9.40 — Leitura da temperatura da CPU
 
 - Aceita sensores identificados do OpenHardwareMonitor além do LibreHardwareMonitor e ACPI da CPU.
