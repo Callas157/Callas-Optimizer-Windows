@@ -1,3 +1,8 @@
+## v8.9.45 — Corrige requisição do instalador standalone do CurseForge
+
+- Reproduz os cabeçalhos de navegação do botão oficial Download standalone para evitar resposta HTML ao solicitar o instalador.
+- Mantém a validação HTTPS, a assinatura Authenticode e o bloqueio de instaladores não reconhecidos.
+
 ## v8.9.44 — Ícone correto do CurseForge
 
 - Substitui o desenho genérico pela marca oficial do CurseForge (bigorna estilizada), mantendo o restante da interface intacto.

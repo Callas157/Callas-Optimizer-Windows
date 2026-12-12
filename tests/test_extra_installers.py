@@ -36,6 +36,9 @@ class ExtraInstallersTest(unittest.TestCase):
             "https://download.overwolf.com/install/Download?ExtensionId=cfiahnpaolfnlgaihhmobmnjdafknjnjdpdabpcm&Name=CurseForge")
         self.assertEqual(app["hosts"], {"download.overwolf.com"})
         self.assertEqual(app["publisher"], r"Overwolf Ltd")
+        self.assertEqual(app["headers"]["Referer"], "https://www.curseforge.com/download/app")
+        self.assertIn("Mozilla/5.0", app["headers"]["User-Agent"])
+        self.assertEqual(app["headers"]["Accept"], "*/*")
         self.assertIn(r"Programs\CurseForge Windows\CurseForge.exe", PROGRAM_PATHS["curseforge"])
         self.assertIn('CurseForge Standalone', (ROOT / 'src/app.py').read_text(encoding='utf-8'))
 

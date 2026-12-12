@@ -40,6 +40,14 @@ CATALOG = {
         "hosts": {"download.overwolf.com"},
         "publisher": r"Overwolf Ltd",
         "filename": "CurseForge-Windows-Standalone-Installer.exe",
+        # Reproduz a navegação do botão oficial "Download standalone".
+        "headers": {
+            "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                           "AppleWebKit/537.36 (KHTML, like Gecko) "
+                           "Chrome/131.0.0.0 Safari/537.36"),
+            "Referer": "https://www.curseforge.com/download/app",
+            "Accept": "*/*",
+        },
     },
     "spicetify": {
         "name": "Spicetify",
@@ -636,7 +644,9 @@ def official_https_opener(hosts: set[str]):
 def _download_setup(app, executable: Path, notify) -> None:
     notify("Baixando…", -1)
     opener = official_https_opener(app["hosts"])
-    request = urllib.request.Request(app["url"], headers={"User-Agent": "CallasOptima"})
+    request = urllib.request.Request(
+        app["url"], headers=app.get("headers", {"User-Agent": "CallasOptima"})
+    )
     maximum = 512 * 1024 * 1024
     magic = bytes.fromhex("D0CF11E0A1B11AE1") if executable.suffix == ".msi" else b"MZ"
     size = 0
