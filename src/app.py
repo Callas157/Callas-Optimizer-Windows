@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.41"
+APP_VERSION = "8.9.42"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -1439,11 +1439,14 @@ class MainWindow(QMainWindow):
         self.windhawk_card = self._program_card(
             "Windhawk", "windhawk", "Personalização do Windows por mods opcionais", "Instalar",
             lambda: self.install_extra("windhawk"))
+        self.spicetify_card = self._program_card(
+            "Spicetify", "spicetify", "Instale ou reaplique a personalização do Spotify", "Instalar",
+            lambda: self.install_extra("spicetify"))
         self.all_program_cards = [
             self.brave_card, self.nvidia_card, self.discord_card, self.steam_card,
             self.epic_card, self.wise_card, self.virtualbox_card, self.medal_card,
             self.lghub_card, self.spotify_card, self.chatgpt_card, self.codex_card,
-            self.eartrumpet_card, self.windhawk_card,
+            self.eartrumpet_card, self.windhawk_card, self.spicetify_card,
         ]
         col.addWidget(CompactGrid(self.all_program_cards))
         lab_card, lab = card_layout(compact=True)
@@ -1822,10 +1825,11 @@ class MainWindow(QMainWindow):
             if app_id in NATIVE_PROGRAM_ICONS:
                 target = installed[key]
                 self.set_program_icon(app_id, target if isinstance(target, Path) else None)
-            primary.setText("Abrir" if installed[key] else "Instalar")
+            primary.setText(("Reaplicar" if installed[key] else "Instalar") if key == "spicetify"
+                            else ("Abrir" if installed[key] else "Instalar"))
             primary.setVisible(self.installing_program != key)
             primary.setEnabled(not self.installing_program)
-            upgrade.setVisible(installed[key] is not None and self.installing_program != key)
+            upgrade.setVisible(key != "spicetify" and installed[key] is not None and self.installing_program != key)
             upgrade.setEnabled(not self.installing_program)
             available = key in self.upgradeable_programs
             if upgrade.property("updateAvailable") != available:
@@ -2022,7 +2026,10 @@ class MainWindow(QMainWindow):
             self.status_message("Aguarde a atualização do Callas Optima.")
             return
         name = EXTRA_APPS[app_id]["name"]
-        if not upgrade and (installed := installed_program(app_id)):
+        if app_id == "spicetify" and not desktop_user_matches():
+            self.status_message("Abra o Callas na mesma conta do Spotify.")
+            return
+        if app_id != "spicetify" and not upgrade and (installed := installed_program(app_id)):
             try:
                 open_program(installed)
                 message = f"{name} aberto."
@@ -2043,6 +2050,9 @@ class MainWindow(QMainWindow):
                     if app_id == "windhawk" else
                     f"Instalar {name} pelo WinGet oficial?" if app_id == "eartrumpet" else
                     f"Instalar {name}? A assinatura digital será conferida antes da execução."))
+        if app_id == "spicetify":
+            message = ("Instalar ou reaplicar Spicetify no Spotify desta conta? "
+                       "O Spotify poderá reiniciar. Temas e extensões serão preservados.")
         if not confirmar(self, "Instalador oficial", message):
             return
         if self.update_mode == "install":

@@ -1,3 +1,8 @@
+## v8.9.42 — Spicetify
+
+- Adiciona um cartão para instalar ou reaplicar Spicetify no Spotify do usuário, preservando sua configuração.
+- Usa WinGet oficial para instalação e executa a reaplicação sem privilégios administrativos.
+
 ## v8.9.41 — EarTrumpet e Windhawk
 
 - Adiciona EarTrumpet e Windhawk à Central de aplicativos, com instalação e atualização via WinGet, ícones e detecção de instalação.

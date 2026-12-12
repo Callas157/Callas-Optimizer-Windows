@@ -33,6 +33,11 @@ SPOTIFY_STORE_ID = "9NCBCSZSJRSB"
 EARTRUMPET_PACKAGE = "40459File-New-Project.EarTrumpet_725pr5jq8wr8a"
 
 CATALOG = {
+    "spicetify": {
+        "name": "Spicetify",
+        "website": "https://spicetify.app/docs/getting-started",
+        "winget_only": True,
+    },
     "eartrumpet": {
         "name": "EarTrumpet",
         "website": "https://github.com/File-New-Project/EarTrumpet",
@@ -144,6 +149,9 @@ WINGET_IDS = {
 }
 
 PROGRAM_PATHS = {
+    "spicetify": (r"spicetify\spicetify.exe",
+                  r"Microsoft\WinGet\Links\spicetify.exe",
+                  r"Microsoft\WinGet\Packages\Spicetify.Spicetify_*\spicetify.exe"),
     "eartrumpet": (),
     "windhawk": (r"Windhawk\windhawk.exe",),
     "brave": (r"BraveSoftware\Brave-Browser\Application\brave.exe",),
@@ -247,6 +255,14 @@ def _installed_store_program(package: str, application: str) -> str | None:
 
 def installed_program(app_id: str) -> Path | str | None:
     if os.name != "nt":
+        return None
+    if app_id == "spicetify":
+        for base in (os.environ.get("LOCALAPPDATA"), os.environ.get("USERPROFILE")):
+            if base:
+                for pattern in (*PROGRAM_PATHS["spicetify"], r"spicetify-cli\spicetify.exe"):
+                    for candidate in Path(base).glob(pattern):
+                        if candidate.is_file():
+                            return candidate
         return None
     if app_id == "eartrumpet":
         return _installed_store_program(EARTRUMPET_PACKAGE, "EarTrumpet")
@@ -539,6 +555,9 @@ def download_and_open(app_id: str, notify) -> None:
         raise OSError("Os instaladores são exclusivos para Windows.")
     if app_id not in CATALOG:
         raise ValueError("Aplicativo não cadastrado.")
+    if app_id == "spicetify":
+        from spicetify_action import install_or_reapply
+        return install_or_reapply(notify)
     if app_id == "nvidia":
         _check_nvidia_gpu()
     app = CATALOG[app_id].copy()

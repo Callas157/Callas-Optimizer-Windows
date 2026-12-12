@@ -176,7 +176,9 @@ win.goto('clean')
 assert win.stack.currentWidget() is win.pages['clean']
 win.goto('programs')
 assert win.stack.currentWidget() is win.pages['programs']
-assert len(win.all_program_cards) == 14
+assert len(win.all_program_cards) == 15
+assert win.spicetify_card in win.all_program_cards
+assert not win.program_icons['spicetify'].pixmap().isNull()
 assert win.eartrumpet_card in win.all_program_cards
 assert win.windhawk_card in win.all_program_cards
 for key in ('eartrumpet', 'windhawk'):
@@ -235,7 +237,9 @@ with patch("app.installed_program", return_value=Path("Discord.exe")):
     assert primary.text() == "Abrir" and bar.isHidden() and bar.value() == 100 and not bar.running
     win.program_updates_done(set(), False)
     assert not upgrade.isHidden() and upgrade.text() == "Atualizar"
-    assert all(not control[1].isHidden() for control in win.program_controls.values())
+    assert all(not control[1].isHidden() for key, control in win.program_controls.items() if key != 'spicetify')
+    assert win.program_controls['spicetify'][0].text() == 'Reaplicar'
+    assert win.program_controls['spicetify'][1].isHidden()
     assert primary.size() == upgrade.size() and primary.width() > 2 * primary.height()
     assert primary.y() == upgrade.y() and primary.x() < upgrade.x()
 medal = Path(r"C:\Medal\current\Medal.exe")
