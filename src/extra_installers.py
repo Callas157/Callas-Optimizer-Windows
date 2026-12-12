@@ -33,6 +33,14 @@ SPOTIFY_STORE_ID = "9NCBCSZSJRSB"
 EARTRUMPET_PACKAGE = "40459File-New-Project.EarTrumpet_725pr5jq8wr8a"
 
 CATALOG = {
+    "curseforge": {
+        "name": "CurseForge Standalone",
+        "url": "https://download.overwolf.com/install/Download?ExtensionId=cfiahnpaolfnlgaihhmobmnjdafknjnjdpdabpcm&Name=CurseForge",
+        "website": "https://www.curseforge.com/download/app",
+        "hosts": {"download.overwolf.com"},
+        "publisher": r"Overwolf Ltd",
+        "filename": "CurseForge-Windows-Standalone-Installer.exe",
+    },
     "spicetify": {
         "name": "Spicetify",
         "website": "https://spicetify.app/docs/getting-started",
@@ -149,6 +157,8 @@ WINGET_IDS = {
 }
 
 PROGRAM_PATHS = {
+    "curseforge": (r"Programs\CurseForge Windows\CurseForge.exe",
+                  r"CurseForge\CurseForge.exe"),
     "spicetify": (r"spicetify\spicetify.exe",
                   r"Microsoft\WinGet\Links\spicetify.exe",
                   r"Microsoft\WinGet\Packages\Spicetify.Spicetify_*\spicetify.exe"),

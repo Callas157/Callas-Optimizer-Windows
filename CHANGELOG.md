@@ -1,3 +1,8 @@
+## v8.9.43 — CurseForge Standalone
+
+- Adiciona o instalador oficial CurseForge Standalone para Windows, sem usar o pacote integrado ao Overwolf.
+- Valida a assinatura Authenticode do editor Overwolf Ltd e detecta a instalação standalone separadamente.
+
 ## v8.9.42 — Spicetify
 
 - Adiciona um cartão para instalar ou reaplicar Spicetify no Spotify do usuário, preservando sua configuração.

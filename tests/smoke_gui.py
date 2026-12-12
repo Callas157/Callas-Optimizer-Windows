@@ -176,7 +176,9 @@ win.goto('clean')
 assert win.stack.currentWidget() is win.pages['clean']
 win.goto('programs')
 assert win.stack.currentWidget() is win.pages['programs']
-assert len(win.all_program_cards) == 15
+assert len(win.all_program_cards) == 16
+assert win.curseforge_card in win.all_program_cards
+assert not win.program_icons['curseforge'].pixmap().isNull()
 assert win.spicetify_card in win.all_program_cards
 assert not win.program_icons['spicetify'].pixmap().isNull()
 assert win.eartrumpet_card in win.all_program_cards

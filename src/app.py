@@ -46,11 +46,11 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.42"
+APP_VERSION = "8.9.43"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
-NATIVE_PROGRAM_ICONS = {"steam", "discord", "epic", "medal", "lghub", "wise", "virtualbox"}
+NATIVE_PROGRAM_ICONS = {"steam", "discord", "epic", "medal", "lghub", "wise", "virtualbox", "curseforge"}
 
 HOME_SHORTCUTS = (
     ("programs", "Programas", "Instale e atualize seus aplicativos."),
@@ -1442,11 +1442,14 @@ class MainWindow(QMainWindow):
         self.spicetify_card = self._program_card(
             "Spicetify", "spicetify", "Instale ou reaplique a personalização do Spotify", "Instalar",
             lambda: self.install_extra("spicetify"))
+        self.curseforge_card = self._program_card(
+            "CurseForge Standalone", "curseforge", "Gerencie mods e modpacks sem instalar o Overwolf", "Instalar",
+            lambda: self.install_extra("curseforge"))
         self.all_program_cards = [
             self.brave_card, self.nvidia_card, self.discord_card, self.steam_card,
             self.epic_card, self.wise_card, self.virtualbox_card, self.medal_card,
             self.lghub_card, self.spotify_card, self.chatgpt_card, self.codex_card,
-            self.eartrumpet_card, self.windhawk_card, self.spicetify_card,
+            self.eartrumpet_card, self.windhawk_card, self.spicetify_card, self.curseforge_card,
         ]
         col.addWidget(CompactGrid(self.all_program_cards))
         lab_card, lab = card_layout(compact=True)

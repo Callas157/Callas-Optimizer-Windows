@@ -1,4 +1,4 @@
-"""Contratos dos três instaladores adicionais, sem download externo em CI."""
+"""Contratos dos instaladores adicionais, sem download externo em CI."""
 import ast
 from pathlib import Path
 import unittest
@@ -15,7 +15,8 @@ class ExtraInstallersTest(unittest.TestCase):
         ast.parse(code)
         for expected in ('install.medal.tv', 'cdn.medal.tv', 'download01.logi.com',
                          'download.scdn.co', 'Get-AuthenticodeSignature',
-                         'SpotifySetup.exe', 'MedalSetup.exe', 'LGHUB_Installer.exe'):
+                         'SpotifySetup.exe', 'MedalSetup.exe', 'LGHUB_Installer.exe',
+                         'CurseForge-Windows-Standalone-Installer.exe'):
             self.assertIn(expected, code)
         self.assertIn('shell=False', code)
         self.assertIn('_OfficialRedirects', code)
@@ -27,6 +28,16 @@ class ExtraInstallersTest(unittest.TestCase):
                        'self.install_extra("medal")', 'self.install_extra("lghub")',
                        'self.install_extra("spotify")', 'all_program_cards'):
             self.assertIn(needle, code)
+
+    def test_curseforge_standalone_only(self):
+        from extra_installers import PROGRAM_PATHS
+        app = CATALOG["curseforge"]
+        self.assertEqual(app["url"],
+            "https://download.overwolf.com/install/Download?ExtensionId=cfiahnpaolfnlgaihhmobmnjdafknjnjdpdabpcm&Name=CurseForge")
+        self.assertEqual(app["hosts"], {"download.overwolf.com"})
+        self.assertEqual(app["publisher"], r"Overwolf Ltd")
+        self.assertIn(r"Programs\CurseForge Windows\CurseForge.exe", PROGRAM_PATHS["curseforge"])
+        self.assertIn('CurseForge Standalone', (ROOT / 'src/app.py').read_text(encoding='utf-8'))
 
     def test_version(self):
         version = (ROOT/'VERSION').read_text(encoding='utf-8').strip()
