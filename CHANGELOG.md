@@ -1,3 +1,8 @@
+## v8.9.48 — Remove ChatGPT e Codex da Central
+
+- Remove os cartões, rotinas de instalação/detecção/atualização e o bloco de ajuda "Como usar arquivos locais" relacionados ao ChatGPT/Codex.
+- Mantém o restante da Central e as preferências pessoais de cartões ocultos.
+
 ## v8.9.47 — Cartões personalizáveis na Central
 
 - Cada aplicativo pode ser ocultado individualmente pelo X no canto do cartão. A preferência fica salva no perfil local do Windows e permanece após atualizações do Callas.
