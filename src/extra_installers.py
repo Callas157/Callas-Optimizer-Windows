@@ -368,7 +368,6 @@ def available_upgrades() -> set[str] | None:
 
 
 def upgrade_program(app_id: str, notify) -> str:
-    app_id = program_key(app_id)
     store_id = SPOTIFY_STORE_ID if app_id == "spotify" and isinstance(installed_program(app_id), str) else None
     if store_id:
         open_program(f"ms-windows-store://pdp/?ProductId={store_id}")
