@@ -37,7 +37,7 @@ from windows_actions import (
 )
 from extra_installers import (
     CATALOG as EXTRA_APPS, available_upgrades, download_and_open, installed_program,
-    official_website, open_program, powershell_env, powershell_path, program_key, upgrade_program,
+    official_website, open_program, powershell_env, powershell_path, upgrade_program,
 )
 from gpu_usage import GpuMonitor
 from hardware_temperatures import read_temperatures
@@ -1390,7 +1390,7 @@ class MainWindow(QMainWindow):
         status = compact_status()
         status.hide()
         content.addWidget(status)
-        support = action_button("Abrir site oficial", lambda: webbrowser.open(official_website(program_key(icon))),
+        support = action_button("Abrir site oficial", lambda: webbrowser.open(official_website(icon)),
                                 compact=True)
         support.hide()
         content.addWidget(support, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -1859,7 +1859,7 @@ class MainWindow(QMainWindow):
     def refresh_program_cards(self):
         installed = {key: installed_program(key) for key in EXTRA_APPS}
         for app_id, (primary, upgrade, _, _) in self.program_controls.items():
-            key = program_key(app_id)
+            key = app_id
             if app_id in NATIVE_PROGRAM_ICONS:
                 target = installed[key]
                 self.set_program_icon(app_id, target if isinstance(target, Path) else None)
@@ -2074,7 +2074,7 @@ class MainWindow(QMainWindow):
             except OSError as exc:
                 message = f"Falha ao abrir {name}: {exc}"
             for card, (_, _, progress, status) in self.program_controls.items():
-                if program_key(card) == app_id:
+                if card == app_id:
                     progress.hide()
                     status.setText(message)
                     status.show()
