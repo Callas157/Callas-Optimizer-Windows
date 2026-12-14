@@ -1,3 +1,8 @@
+## v8.9.47 — Cartões personalizáveis na Central
+
+- Cada aplicativo pode ser ocultado individualmente pelo X no canto do cartão. A preferência fica salva no perfil local do Windows e permanece após atualizações do Callas.
+- O botão **Restaurar aplicativos ocultos** devolve todos os cartões removidos à Central.
+
 ## v8.9.46 — WeMod na Central de aplicativos
 
 - Adiciona o WeMod à aba **Programas**, com instalação e atualização pelo WinGet (WeMod.WeMod), detecção local e botão Abrir.
