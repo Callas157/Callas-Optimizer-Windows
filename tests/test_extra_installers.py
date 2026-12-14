@@ -18,6 +18,7 @@ class ExtraInstallersTest(unittest.TestCase):
                          'SpotifySetup.exe', 'MedalSetup.exe', 'LGHUB_Installer.exe',
                          'CurseForge-Windows-Standalone-Installer.exe'):
             self.assertIn(expected, code)
+        self.assertIn('WeMod.WeMod', code)
         self.assertIn('shell=False', code)
         self.assertIn('_OfficialRedirects', code)
 
@@ -26,7 +27,8 @@ class ExtraInstallersTest(unittest.TestCase):
         ast.parse(code)
         for needle in ('self.medal_card', 'self.lghub_card', 'self.spotify_card',
                        'self.install_extra("medal")', 'self.install_extra("lghub")',
-                       'self.install_extra("spotify")', 'all_program_cards'):
+                       'self.install_extra("spotify")', 'self.wemod_card',
+                       'self.install_extra("wemod")', 'all_program_cards'):
             self.assertIn(needle, code)
 
     def test_curseforge_standalone_only(self):
