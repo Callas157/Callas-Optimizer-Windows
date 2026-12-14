@@ -1,3 +1,8 @@
+## v8.9.46 — WeMod na Central de aplicativos
+
+- Adiciona o WeMod à aba **Programas**, com instalação e atualização pelo WinGet (WeMod.WeMod), detecção local e botão Abrir.
+- O cartão direciona ao site oficial e não ativa mods ou trainers automaticamente.
+
 ## v8.9.45 — Corrige requisição do instalador standalone do CurseForge
 
 - Reproduz os cabeçalhos de navegação do botão oficial Download standalone para evitar resposta HTML ao solicitar o instalador.
