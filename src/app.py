@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.48"
+APP_VERSION = "8.9.49"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -514,14 +514,19 @@ class CompactCardLayout(QLayout):
     def hasHeightForWidth(self):
         return True
 
+    def _visible_items(self):
+        return [item for item in self.items
+                if item.widget() is None or not item.widget().isHidden()]
+
     def minimumSize(self):
         size = QSize(0, 0)
-        for item in self.items:
+        for item in self._visible_items():
             size = size.expandedTo(item.minimumSize())
         return size
 
     def sizeHint(self):
-        width = self.preferred_width(self.count())
+        visible_count = len(self._visible_items())
+        width = self.preferred_width(visible_count)
         return QSize(width, self.heightForWidth(width))
 
     @classmethod
@@ -530,17 +535,27 @@ class CompactCardLayout(QLayout):
         return columns * cls.PREFERRED_CARD_WIDTH + max(0, columns - 1) * cls.GAP
 
     def _rows(self, width: int):
+        visible = self._visible_items()
+        if not visible:
+            return
         gap = self.spacing()
         columns = min(self.MAX_COLUMNS, max(1, (width + gap) // (275 + gap)))
         card_width = max(0, (width - (columns - 1) * gap) // columns)
-        for start in range(0, self.count(), columns):
-            items = self.items[start:start + columns]
+        for start in range(0, len(visible), columns):
+            items = visible[start:start + columns]
             height = max(max(item.minimumSize().height(), item.heightForWidth(card_width)) for item in items)
             yield items, card_width, height
 
     def heightForWidth(self, width):
         heights = [height for _, _, height in self._rows(width)]
         return sum(heights) + max(0, len(heights) - 1) * self.spacing()
+
+    def reflow(self):
+        self.invalidate()
+        self.activate()
+        if self.parentWidget() is not None:
+            self.parentWidget().updateGeometry()
+            self.parentWidget().update()
 
     def setGeometry(self, rect):
         super().setGeometry(rect)
@@ -1472,7 +1487,8 @@ class MainWindow(QMainWindow):
             self.lghub_card, self.spotify_card,
             self.eartrumpet_card, self.windhawk_card, self.spicetify_card, self.curseforge_card, self.wemod_card,
         ]
-        col.addWidget(CompactGrid(self.all_program_cards))
+        self.program_grid = CompactGrid(self.all_program_cards)
+        col.addWidget(self.program_grid)
         self._sync_restore_program_button()
         lab_card, lab = card_layout(compact=True)
         lab.addWidget(label("Laboratório VirtualBox", "CardTitle"))
@@ -1839,6 +1855,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue("programs/hidden_cards", sorted(self.hidden_programs))
         self.settings.sync()
         self.program_cards[app_id].hide()
+        self.program_grid.layout().reflow()
         self._sync_restore_program_button()
 
     def restore_hidden_program_cards(self):
@@ -1849,6 +1866,7 @@ class MainWindow(QMainWindow):
         self.settings.sync()
         for card in self.program_cards.values():
             card.show()
+        self.program_grid.layout().reflow()
         self._sync_restore_program_button()
         self.status_message("Todos os aplicativos da Central foram restaurados.")
 
