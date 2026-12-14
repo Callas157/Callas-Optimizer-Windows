@@ -1,3 +1,7 @@
+## v8.9.49 — Reorganização automática dos cartões
+
+- A grade considera somente aplicativos visíveis ao calcular linhas e colunas. Ao ocultar ou restaurar cartões, os demais se reorganizam sem deixar espaços vazios.
+
 ## v8.9.48 — Remove ChatGPT e Codex da Central
 
 - Remove os cartões, rotinas de instalação/detecção/atualização e o bloco de ajuda "Como usar arquivos locais" relacionados ao ChatGPT/Codex.
