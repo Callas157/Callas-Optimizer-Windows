@@ -29,6 +29,11 @@ O Setup inclui Python/Qt em Program Files, sem depender de Python instalado no c
 
 > O aplicativo ainda não tem assinatura digital própria; o SmartScreen pode alertar. **Não desative proteções do Windows para executá-lo.** Verifique a origem e o SHA-256 publicado na Release.
 
+## Central de aplicativos
+
+- O X em cada cartão oculta aquele aplicativo apenas no perfil local do Windows. A preferência permanece após atualizar o Callas Optima.
+- **Restaurar aplicativos ocultos** devolve todos os cartões à Central.
+
 ## Como funciona a atualização
 
 Consulta: `https://api.github.com/repos/Callas157/Callas-Optimizer-Windows/releases/latest`
