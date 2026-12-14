@@ -54,6 +54,11 @@ CATALOG = {
         "website": "https://spicetify.app/docs/getting-started",
         "winget_only": True,
     },
+    "wemod": {
+        "name": "WeMod",
+        "website": "https://www.wemod.com/pt",
+        "winget_only": True,
+    },
     "eartrumpet": {
         "name": "EarTrumpet",
         "website": "https://github.com/File-New-Project/EarTrumpet",
@@ -156,6 +161,7 @@ CATALOG = {
 }
 
 WINGET_IDS = {
+    "wemod": "WeMod.WeMod",
     "eartrumpet": "File-New-Project.EarTrumpet",
     "windhawk": "RamenSoftware.Windhawk",
     "brave": "Brave.Brave", "discord": "Discord.Discord", "steam": "Valve.Steam",
@@ -170,6 +176,7 @@ PROGRAM_PATHS = {
     "spicetify": (r"spicetify\spicetify.exe",
                   r"Microsoft\WinGet\Links\spicetify.exe",
                   r"Microsoft\WinGet\Packages\Spicetify.Spicetify_*\spicetify.exe"),
+    "wemod": (r"WeMod\WeMod.exe", r"WeMod\app-*\WeMod.exe"),
     "eartrumpet": (),
     "windhawk": (r"Windhawk\windhawk.exe",),
     "brave": (r"BraveSoftware\Brave-Browser\Application\brave.exe",),
