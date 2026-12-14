@@ -145,7 +145,6 @@ O Setup solicita o fechamento das janelas da instalação de destino antes de su
 
 - Os downloads HTTPS usam a cadeia de confiança nativa do Windows. O Callas continua conferindo o domínio, o arquivo e a assinatura Authenticode antes de abrir o instalador.
 - Spotify mantém a fonte oficial. Wise Program Uninstaller aceita o certificado atual do fabricante.
-- ChatGPT e Codex baixam na Central o mesmo instalador oficial para Windows, com progresso nos dois cartões e detecção do aplicativo instalado. O instalador da Microsoft pode usar componentes da Store.
 
 ## v8.9.17 — Interface Fênix, instalações e atualização do Callas
 
