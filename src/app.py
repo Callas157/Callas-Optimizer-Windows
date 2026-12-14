@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.46"
+APP_VERSION = "8.9.47"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -125,6 +125,8 @@ QPushButton:disabled { color: #7880a6; background: #1b2241; border-color: #3a3b6
 QPushButton#Primary { background: qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #a02bdf,stop:.55 #523cec,stop:1 #087bff); border: 1px solid #9e6dff; color: #fff; }
 QPushButton#Primary:hover { background: #8753ee; border-color: #52e3ff; }
 QPushButton[compact="true"] { padding: 5px 10px; border-radius: 8px; }
+QPushButton#ProgramRemoveButton { background: transparent; color: #a8b9d8; border: 1px solid transparent; border-radius: 7px; padding: 0; font-size: 19px; font-weight: 500; }
+QPushButton#ProgramRemoveButton:hover { background: #572c49; color: #fff; border-color: #d66b9b; }
 QPushButton[updateAvailable="true"] { border-color: #6cc9f4; background: #213c65; }
 QPushButton[updateAvailable="true"]:hover { background: #2d517d; }
 QPushButton#Primary[compact="true"]:disabled { color: #a8b9d8; background: #1b2241; border-color: #3a3b61; }
@@ -752,6 +754,12 @@ class MainWindow(QMainWindow):
         self.program_controls = {}
         self.program_support_links = {}
         self.program_icons: dict[str, QLabel] = {}
+        self.program_cards: dict[str, QFrame] = {}
+        self.program_remove_buttons: dict[str, QPushButton] = {}
+        hidden = self.settings.value("programs/hidden_cards", [])
+        if isinstance(hidden, str):
+            hidden = [hidden]
+        self.hidden_programs = {str(item) for item in hidden if str(item)}
         self.program_icon_sources: dict[str, Path | None] = {}
         self.program_icon_provider = QFileIconProvider()
         self.upgradeable_programs: set[str] = set()
@@ -1350,6 +1358,15 @@ class MainWindow(QMainWindow):
         details.addWidget(label(description))
         details.addStretch()
         row.addLayout(details, 1)
+        remove = QPushButton("×")
+        remove.setObjectName("ProgramRemoveButton")
+        remove.setFixedSize(25, 25)
+        remove.setCursor(Qt.CursorShape.PointingHandCursor)
+        remove.setToolTip(f"Ocultar {name} desta Central")
+        remove.setAccessibleName(f"Ocultar {name}")
+        remove.clicked.connect(lambda checked=False, key=icon: self.hide_program_card(key))
+        self.program_remove_buttons[icon] = remove
+        row.addWidget(remove, alignment=Qt.AlignmentFlag.AlignTop)
         return row
 
     def _program_card(self, name: str, icon: str, description: str, action_title: str, action):
@@ -1379,6 +1396,9 @@ class MainWindow(QMainWindow):
         content.addWidget(support, alignment=Qt.AlignmentFlag.AlignLeft)
         self.program_support_links[icon] = support
         self.program_controls[icon] = primary, upgrade, progress, status
+        self.program_cards[icon] = outer
+        if icon in self.hidden_programs:
+            outer.hide()
         return outer
 
     def _program_page(self):
@@ -1386,9 +1406,15 @@ class MainWindow(QMainWindow):
             "programs", "Central de aplicativos", "Instale, abra e atualize seus aplicativos.",
             content_width=CompactCardLayout.preferred_width(CompactCardLayout.MAX_COLUMNS),
         )
+        program_actions = QHBoxLayout()
         self.program_update_button = action_button("Verificar atualizações dos apps", self.check_program_updates,
                                                    compact=True)
-        col.addWidget(self.program_update_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.restore_programs_button = action_button(
+            "Restaurar aplicativos ocultos", self.restore_hidden_program_cards, compact=True)
+        program_actions.addWidget(self.program_update_button)
+        program_actions.addWidget(self.restore_programs_button)
+        program_actions.addStretch()
+        col.addLayout(program_actions)
         self.program_updates_progress = TaskProgressBar("Progresso da verificação pelo WinGet")
         self.program_updates_progress.hide()
         col.addWidget(self.program_updates_progress)
@@ -1455,6 +1481,7 @@ class MainWindow(QMainWindow):
             self.eartrumpet_card, self.windhawk_card, self.spicetify_card, self.curseforge_card, self.wemod_card,
         ]
         col.addWidget(CompactGrid(self.all_program_cards))
+        self._sync_restore_program_button()
         lab_card, lab = card_layout(compact=True)
         lab.addWidget(label("Laboratório VirtualBox", "CardTitle"))
         lab.addWidget(label(
@@ -1823,6 +1850,30 @@ class MainWindow(QMainWindow):
             button.setEnabled(True)
         self.extensions_status.setText(message)
         self.status_message("Extensões do Brave: concluído." if ok else "Extensões do Brave: falha.")
+
+    def hide_program_card(self, app_id: str):
+        if app_id not in self.program_cards or app_id in self.hidden_programs:
+            return
+        self.hidden_programs.add(app_id)
+        self.settings.setValue("programs/hidden_cards", sorted(self.hidden_programs))
+        self.settings.sync()
+        self.program_cards[app_id].hide()
+        self._sync_restore_program_button()
+
+    def restore_hidden_program_cards(self):
+        if not self.hidden_programs:
+            return
+        self.hidden_programs.clear()
+        self.settings.setValue("programs/hidden_cards", [])
+        self.settings.sync()
+        for card in self.program_cards.values():
+            card.show()
+        self._sync_restore_program_button()
+        self.status_message("Todos os aplicativos da Central foram restaurados.")
+
+    def _sync_restore_program_button(self):
+        if hasattr(self, "restore_programs_button"):
+            self.restore_programs_button.setEnabled(bool(self.hidden_programs))
 
     def refresh_program_cards(self):
         installed = {key: installed_program(key) for key in EXTRA_APPS}
