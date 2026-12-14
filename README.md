@@ -82,6 +82,11 @@ A limpeza deve ser usada com os aplicativos fechados. Arquivos bloqueados são i
 <details>
 <summary>Notas históricas do README</summary>
 
+## v8.9.46 — WeMod na Central de aplicativos
+
+- WeMod adicionado à aba **Programas**, com instalação, detecção, abertura e atualização pelo WinGet oficial (WeMod.WeMod).
+- O Callas não ativa mods ou trainers automaticamente.
+
 ## v8.9.28 — Cartões compactos
 
 As ferramentas do Windows e a aba **Programas** se organizam em até três colunas. Use **Atualizar** ao lado de **Abrir** para consultar o WinGet ou acessar a atualização pelo fabricante ou pela Microsoft Store. No Modo Gamer, Edge, Privacidade e Menu clássico, o mesmo botão oferece a reversão quando ela está disponível.
