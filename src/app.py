@@ -1433,6 +1433,9 @@ class MainWindow(QMainWindow):
         self.virtualbox_card = self._program_card(
             "Oracle VirtualBox", "virtualbox", "Crie e execute máquinas virtuais no Windows", "Instalar",
             lambda: self.install_extra("virtualbox"))
+        self.wemod_card = self._program_card(
+            "WeMod", "wemod", "Mods, mapas e trainers para jogos de PC", "Instalar",
+            lambda: self.install_extra("wemod"))
         self.eartrumpet_card = self._program_card(
             "EarTrumpet", "eartrumpet", "Mixer de volume por aplicativo", "Instalar",
             lambda: self.install_extra("eartrumpet"))
@@ -1449,7 +1452,7 @@ class MainWindow(QMainWindow):
             self.brave_card, self.nvidia_card, self.discord_card, self.steam_card,
             self.epic_card, self.wise_card, self.virtualbox_card, self.medal_card,
             self.lghub_card, self.spotify_card, self.chatgpt_card, self.codex_card,
-            self.eartrumpet_card, self.windhawk_card, self.spicetify_card, self.curseforge_card,
+            self.eartrumpet_card, self.windhawk_card, self.spicetify_card, self.curseforge_card, self.wemod_card,
         ]
         col.addWidget(CompactGrid(self.all_program_cards))
         lab_card, lab = card_layout(compact=True)
@@ -2051,7 +2054,7 @@ class MainWindow(QMainWindow):
         message = (f"Verificar e atualizar {name} pela fonte oficial?" if upgrade else
                    (f"Instalar {name} pelo WinGet oficial? Nenhum mod será ativado automaticamente."
                     if app_id == "windhawk" else
-                    f"Instalar {name} pelo WinGet oficial?" if app_id == "eartrumpet" else
+                    f"Instalar {name} pelo WinGet oficial?" if app_id in {"eartrumpet", "wemod"} else
                     f"Instalar {name}? A assinatura digital será conferida antes da execução."))
         if app_id == "spicetify":
             message = ("Instalar ou reaplicar Spicetify no Spotify desta conta? "
