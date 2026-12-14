@@ -25,8 +25,6 @@ WINGET_INSTALLER_FALLBACK = {
     0x8A150045,  # Source open failed
     0x8A15004B,  # Failed to open all sources
 }
-CHATGPT_PACKAGE = "OpenAI.Codex_2p2nqsd0c76g0"
-CHATGPT_STORE_ID = "9PLM9XGG6VKS"
 SPOTIFY_PACKAGE = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0"
 SPOTIFY_STORE_ID = "9NCBCSZSJRSB"
 
@@ -150,14 +148,6 @@ CATALOG = {
         "publisher": r"(?:Lespeed Technology(?: Co\.?,?)?|WiseCleaner Technology Co\.,) Ltd\.?",
         "filename": "WPUSetup.exe",
     },
-    "chatgpt": {
-        "name": "ChatGPT com Codex",
-        "url": f"https://get.microsoft.com/installer/download/{CHATGPT_STORE_ID}?cid=website_cta_psi",
-        "website": "https://chatgpt.com/download/",
-        "hosts": {"get.microsoft.com"},
-        "publisher": r"Microsoft Corporation",
-        "filename": "ChatGPTSetup.exe",
-    },
 }
 
 WINGET_IDS = {
@@ -199,7 +189,7 @@ def official_website(app_id: str) -> str:
 
 
 def program_key(app_id: str) -> str:
-    return "chatgpt" if app_id == "codex" else app_id
+    return app_id
 
 
 def _safe_https(url: str, hosts: set[str]) -> bool:
@@ -291,8 +281,6 @@ def installed_program(app_id: str) -> Path | str | None:
         return None
     if app_id == "eartrumpet":
         return _installed_store_program(EARTRUMPET_PACKAGE, "EarTrumpet")
-    if app_id == "chatgpt":
-        return _installed_store_program(CHATGPT_PACKAGE, "App")
     if app_id == "steam":
         import winreg
         try:
@@ -385,11 +373,7 @@ def available_upgrades() -> set[str] | None:
 
 def upgrade_program(app_id: str, notify) -> str:
     app_id = program_key(app_id)
-    store_id = None
-    if app_id == "chatgpt":
-        store_id = CHATGPT_STORE_ID
-    elif app_id == "spotify" and isinstance(installed_program(app_id), str):
-        store_id = SPOTIFY_STORE_ID
+    store_id = SPOTIFY_STORE_ID if app_id == "spotify" and isinstance(installed_program(app_id), str) else None
     if store_id:
         open_program(f"ms-windows-store://pdp/?ProductId={store_id}")
         return "Página aberta na Microsoft Store para verificar a atualização."
