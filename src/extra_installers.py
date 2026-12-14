@@ -188,10 +188,6 @@ def official_website(app_id: str) -> str:
     return CATALOG[app_id]["website"]
 
 
-def program_key(app_id: str) -> str:
-    return app_id
-
-
 def _safe_https(url: str, hosts: set[str]) -> bool:
     try:
         parsed = urllib.parse.urlsplit(url)
