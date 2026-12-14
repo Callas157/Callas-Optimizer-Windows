@@ -46,7 +46,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.47"
+APP_VERSION = "8.9.48"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -1436,14 +1436,6 @@ class MainWindow(QMainWindow):
         self.spotify_card = self._program_card(
             "Spotify", "spotify", "Aplicativo de música para Windows", "Instalar",
             lambda: self.install_extra("spotify"))
-        self.chatgpt_card = self._program_card(
-            "ChatGPT", "chatgpt", "Chat, Work e Codex no aplicativo oficial para Windows",
-            "Instalar",
-            lambda: self.install_extra("chatgpt"))
-        self.codex_card = self._program_card(
-            "Codex", "codex", "Incluído no mesmo aplicativo do ChatGPT para Windows",
-            "Instalar",
-            lambda: self.install_extra("codex"))
         self.discord_card = self._program_card(
             "Discord", "discord", "Conversas, comunidades e voz", "Instalar",
             lambda: self.install_extra("discord"))
@@ -1477,7 +1469,7 @@ class MainWindow(QMainWindow):
         self.all_program_cards = [
             self.brave_card, self.nvidia_card, self.discord_card, self.steam_card,
             self.epic_card, self.wise_card, self.virtualbox_card, self.medal_card,
-            self.lghub_card, self.spotify_card, self.chatgpt_card, self.codex_card,
+            self.lghub_card, self.spotify_card,
             self.eartrumpet_card, self.windhawk_card, self.spicetify_card, self.curseforge_card, self.wemod_card,
         ]
         col.addWidget(CompactGrid(self.all_program_cards))
@@ -1519,17 +1511,6 @@ class MainWindow(QMainWindow):
         ventoy.addWidget(self.ventoy_status)
         ventoy.addWidget(action_button("Guia de Secure Boot", lambda: webbrowser.open(SECURE_BOOT_GUIDE),
                                        compact=True), alignment=Qt.AlignmentFlag.AlignLeft)
-        openai_card, openai_box = card_layout(compact=True)
-        openai_box.addWidget(label("ChatGPT e Codex", "CardTitle"))
-        openai_box.addWidget(label(
-            "O Codex já vem no ChatGPT para Windows. Entre na sua conta e escolha a pasta "
-            "do projeto que deseja usar."
-        ))
-        openai_box.addStretch()
-        openai_box.addWidget(action_button(
-            "Como usar arquivos locais",
-            lambda: webbrowser.open("https://learn.chatgpt.com/pt-BR/docs/quickstart"),
-            compact=True), alignment=Qt.AlignmentFlag.AlignLeft)
         c, box = card_layout(compact=True)
         box.addWidget(label("Extensões do Brave", "CardTitle"))
         box.addWidget(label("Configure SteamDB e Bonjourr. O Brave poderá exibir 'Gerenciado pela organização'."))
@@ -1548,7 +1529,7 @@ class MainWindow(QMainWindow):
         box.addWidget(self.extensions_progress)
         self.extensions_status = compact_status()
         box.addWidget(self.extensions_status)
-        col.addWidget(CompactGrid([ventoy_card, lab_card, openai_card, c]))
+        col.addWidget(CompactGrid([ventoy_card, lab_card, c]))
         col.addStretch(1)
         self.refresh_program_cards()
 
