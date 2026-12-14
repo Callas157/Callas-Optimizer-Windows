@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / 'src'))
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ['CALLAS_SMOKE'] = '1'
-from PySide6.QtCore import QPoint, Qt, QTimer
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFrame, QLabel, QProgressBar, QPushButton, QSpinBox, QSplitter, QWidget
 from app import MainWindow, STYLE
@@ -20,6 +20,7 @@ import windows_actions
 
 app = QApplication(sys.argv)
 app.setStyleSheet(STYLE)
+QSettings('Callas', 'OptimizerWindows').remove('programs/hidden_cards')
 # Os sensores são simulados aqui para que a consulta em segundo plano
 # não interfira nos processos simulados das ferramentas do Windows.
 temperature_probe = patch("app.read_temperatures", return_value=(None, None, None))
@@ -180,6 +181,17 @@ assert len(win.all_program_cards) == 17
 assert win.curseforge_card in win.all_program_cards
 assert win.wemod_card in win.all_program_cards
 assert not win.program_icons['wemod'].pixmap().isNull()
+assert win.program_remove_buttons["wemod"].text() == "×"
+assert not win.restore_programs_button.isEnabled()
+win.program_remove_buttons["wemod"].click()
+app.processEvents()
+assert "wemod" in win.hidden_programs and not win.wemod_card.isVisible()
+assert "wemod" in QSettings("Callas", "OptimizerWindows").value("programs/hidden_cards", [])
+assert win.restore_programs_button.isEnabled()
+win.restore_programs_button.click()
+app.processEvents()
+assert "wemod" not in win.hidden_programs and win.wemod_card.isVisible()
+assert not win.restore_programs_button.isEnabled()
 assert not win.program_icons['curseforge'].pixmap().isNull()
 assert win.spicetify_card in win.all_program_cards
 assert not win.program_icons['spicetify'].pixmap().isNull()
