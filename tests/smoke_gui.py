@@ -183,6 +183,16 @@ assert win.wemod_card in win.all_program_cards
 assert not win.program_icons['wemod'].pixmap().isNull()
 assert win.program_remove_buttons["wemod"].text() == "×"
 assert not win.restore_programs_button.isEnabled()
+# Ocultar um cartão no meio da primeira linha deve puxar o próximo para a vaga.
+nvidia_x = win.nvidia_card.geometry().x()
+nvidia_y = win.nvidia_card.geometry().y()
+win.program_remove_buttons["nvidia"].click()
+app.processEvents()
+assert win.discord_card.geometry().x() == nvidia_x
+assert win.discord_card.geometry().y() == nvidia_y
+win.restore_programs_button.click()
+app.processEvents()
+assert win.nvidia_card.isVisible() and win.discord_card.isVisible()
 win.program_remove_buttons["wemod"].click()
 app.processEvents()
 assert "wemod" in win.hidden_programs and not win.wemod_card.isVisible()
