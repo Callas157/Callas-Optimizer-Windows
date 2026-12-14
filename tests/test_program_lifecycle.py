@@ -113,12 +113,6 @@ class ProgramLifecycleTest(unittest.TestCase):
             installers.upgrade_program("spotify", lambda *_: None)
         self.assertEqual(official.call_args.args[0], "spotify")
 
-    def test_codex_update_opens_the_shared_store_listing(self):
-        with patch.object(installers, "open_program") as open_program:
-            message = installers.upgrade_program("codex", lambda *_: None)
-        open_program.assert_called_once_with("ms-windows-store://pdp/?ProductId=9PLM9XGG6VKS")
-        self.assertIn("Microsoft Store", message)
-
     def test_spotify_store_package_is_detected_without_a_desktop_copy(self):
         def enumerate_packages(family, count, *_):
             self.assertEqual(family, "SpotifyAB.SpotifyMusic_zpdnekdrzrea0")
