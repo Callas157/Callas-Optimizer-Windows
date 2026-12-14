@@ -177,7 +177,7 @@ win.goto('clean')
 assert win.stack.currentWidget() is win.pages['clean']
 win.goto('programs')
 assert win.stack.currentWidget() is win.pages['programs']
-assert len(win.all_program_cards) == 17
+assert len(win.all_program_cards) == 15
 assert win.curseforge_card in win.all_program_cards
 assert win.wemod_card in win.all_program_cards
 assert not win.program_icons['wemod'].pixmap().isNull()
@@ -230,8 +230,6 @@ with patch("app.log_action") as ventoy_log, patch("app.admin", return_value=True
     assert write_usb.call_args.kwargs["update"] and write_usb.call_args.kwargs["secure_boot"]
     ventoy_log.assert_called_once_with("ventoy", "Ventoy atualizado.")
 assert all(not card is None for card in win.all_program_cards)
-assert win.chatgpt_card in win.all_program_cards
-assert win.codex_card in win.all_program_cards
 for card in (win.discord_card, win.steam_card, win.epic_card, win.wise_card, win.virtualbox_card):
     assert card in win.all_program_cards
 for key in ("steam", "discord", "epic", "medal", "lghub", "wise"):
@@ -265,17 +263,6 @@ with patch("app.installed_program", return_value=medal), patch("app.open_program
     assert primary.text() == "Abrir"
     primary.click()
     launch.assert_called_once_with(medal)
-win.installing_program = "chatgpt"
-win.show_program_progress("Baixando…", 38)
-for key in ("chatgpt", "codex"):
-    primary, _, bar, status = win.program_controls[key]
-    assert primary.isHidden() and not bar.isHidden() and bar.value() == 38
-    assert status.text() == "Baixando…"
-with patch("app.installed_program", return_value="shell:AppsFolder\\ChatGPT!App"):
-    win.extra_installer_done(True, "", "chatgpt")
-    for key in ("chatgpt", "codex"):
-        primary, _, bar, _ = win.program_controls[key]
-        assert bar.isHidden() and bar.value() == 100 and primary.text() == "Abrir"
 for route in ("home", "clean", "gamer", "repair", "programs", "drivers", "updates"):
     win.goto(route)
     assert win.stack.currentWidget() is win.pages[route]
