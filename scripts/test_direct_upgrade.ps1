@@ -102,10 +102,10 @@ try {
         do {
             $instance.Refresh()
             if ($instance.HasExited) { throw 'O Callas de teste fechou antes de abrir a janela.' }
-            if ($instance.MainWindowHandle) { break }
+            if ($instance.MainWindowHandle -ne [IntPtr]::Zero) { break }
             Start-Sleep -Milliseconds 200
         } while ($limit.Elapsed.TotalSeconds -lt 20)
-        if (!$instance.MainWindowHandle) { throw 'A janela do Callas de teste não abriu.' }
+        if ($instance.MainWindowHandle -eq [IntPtr]::Zero) { throw 'A janela do Callas de teste não abriu.' }
     }
     $setupLog = Join-Path $testRoot 'interactive-upgrade.log'
     $arguments = '/CALLASUPDATE /NORESTART /NOCLOSEAPPLICATIONS /SP- /DIR="' + $destination + '" /LOG="' + $setupLog + '"'
@@ -139,8 +139,8 @@ $env:QT_QPA_PLATFORM='windows'
 $open=Start-Process -FilePath $app -PassThru
 try {
     $limit=[Diagnostics.Stopwatch]::StartNew()
-    do { Start-Sleep -Milliseconds 200; $open.Refresh() } while (!$open.HasExited -and !$open.MainWindowHandle -and $limit.Elapsed.TotalSeconds -lt 20)
-    if ($open.HasExited -or !$open.MainWindowHandle) { throw 'O Callas nao abriu para o teste de desinstalacao.' }
+    do { Start-Sleep -Milliseconds 200; $open.Refresh() } while (!$open.HasExited -and $open.MainWindowHandle -eq [IntPtr]::Zero -and $limit.Elapsed.TotalSeconds -lt 20)
+    if ($open.HasExited -or $open.MainWindowHandle -eq [IntPtr]::Zero) { throw 'O Callas nao abriu para o teste de desinstalacao.' }
     $signal=$null
     $signaled=[Threading.Mutex]::TryOpenExisting('Global\CallasOptimizerRunning', [ref]$signal)
     if ($signal) { $signal.Dispose() }
