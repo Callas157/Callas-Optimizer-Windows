@@ -25,6 +25,11 @@ class InstallerTests(unittest.TestCase):
     def test_setup(self):
         for t in ('DefaultDirName={autopf}\\Callas Optimizer','UninstallDisplayIcon=','[Icons]','[Registry]','GetEnv("CALLAS_VERSION")'):
             self.assertIn(t,I)
+    def test_code_lines_are_not_read_as_preprocessor_directives(self):
+        # O Inno trata qualquer linha iniciada por # como diretiva, inclusive em [Code].
+        for line in I.splitlines():
+            if line.lstrip().startswith('#'):
+                self.assertRegex(line.lstrip(), r'^#(define|if|error|endif)\b')
     def test_setup_uac_display_identity(self):
         self.assertIn("VersionInfoDescription=Callas Optimizer", I)
         self.assertIn("VersionInfoProductName=Callas Optimizer", I)

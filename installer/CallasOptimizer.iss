@@ -105,8 +105,8 @@ begin
   if not IsInside(Folder, ExpandConstant('{commonpf64}')) and
      not IsInside(Folder, ExpandConstant('{commonpf32}')) then
     Result := MsgBox('A pasta escolhida fica fora de Arquivos de Programas.' + #13#10 +
-      'O Callas é executado como administrador, e outros programas podem conseguir alterar arquivos nessa pasta.' +
-      #13#10#13#10 + 'Deseja instalar nela mesmo assim?',
+      'O Callas é executado como administrador, e outros programas podem conseguir alterar arquivos nessa pasta.' + #13#10#13#10 +
+      'Deseja instalar nela mesmo assim?',
       mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 

@@ -58,10 +58,12 @@ assert (exe.parent / '_internal' / 'python312.dll').is_file(), 'python312.dll na
 assert (exe.parent / '_internal' / 'PySide6').is_dir(), 'Qt nao incluido no pacote'
 # A interface usa QWidgets sem OpenGL e nao carrega traducoes do Qt.
 qt = exe.parent / '_internal/PySide6'
+removed = 0
 for unused in (qt / 'opengl32sw.dll', *(qt / 'translations').glob('*.qm')):
     if unused.is_file():
-        print(f'Removido do pacote: {unused.name} ({unused.stat().st_size} bytes)')
+        removed += unused.stat().st_size
         unused.unlink()
+print(f'Arquivos do Qt sem uso removidos do pacote: {removed} bytes')
 size = exe.stat().st_size
 if size > 100 * 1024 * 1024:
     raise SystemExit(f'EXE de {size} bytes ultrapassa o limite de 100 MiB do updater da versao 8.9.1.')
