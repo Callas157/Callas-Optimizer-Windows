@@ -141,9 +141,15 @@ try {
     $limit=[Diagnostics.Stopwatch]::StartNew()
     do { Start-Sleep -Milliseconds 200; $open.Refresh() } while (!$open.HasExited -and !$open.MainWindowHandle -and $limit.Elapsed.TotalSeconds -lt 20)
     if ($open.HasExited -or !$open.MainWindowHandle) { throw 'O Callas nao abriu para o teste de desinstalacao.' }
-    $blocked=Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
+    $signal=$null
+    $signaled=[Threading.Mutex]::TryOpenExisting('Global\CallasOptimizerRunning', [ref]$signal)
+    if ($signal) { $signal.Dispose() }
+    if (!$signaled) { throw "O Callas aberto nao sinalizou que esta em uso (janela: $($open.MainWindowTitle))." }
+    $uninstallLog=Join-Path $testRoot 'blocked-uninstall.log'
+    $blocked=Start-Process -FilePath $uninstaller -ArgumentList ('/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /LOG="'+$uninstallLog+'"') -Wait -PassThru
     if ($blocked.ExitCode -eq 0 -or !(Test-Path -LiteralPath $app -PathType Leaf)) {
-        throw 'A desinstalacao prosseguiu com o Callas aberto.'
+        if (Test-Path -LiteralPath $uninstallLog) { Get-Content -LiteralPath $uninstallLog -TotalCount 60 | Out-Host }
+        throw "A desinstalacao prosseguiu com o Callas aberto (codigo $($blocked.ExitCode))."
     }
 } finally {
     if (!$open.HasExited) { Stop-Process -Id $open.Id; $open.WaitForExit() }

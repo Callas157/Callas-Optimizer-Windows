@@ -56,6 +56,11 @@ jobs:
             throw "Identidade do aplicativo incorreta: $($app.FileDescription) $($app.FileVersion)"
           }
           python scripts/verify_build.py
+      - name: Testar atualização real do Setup 8.9.3
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./scripts/test_direct_upgrade.ps1 -CurrentSetup (Resolve-Path 'dist/Callas_Optimizer_Setup_x64.exe').Path
       - name: Validar troca de DNS IPv4 no runner descartável
         shell: pwsh
         run: |
@@ -166,11 +171,6 @@ jobs:
           assert code == 0 and result["ok"], "O aplicativo não concluiu o exame do disco."
           assert seen_progress > 0, "O CHKDSK não publicou porcentagem intermediária."
           '@ | python -
-      - name: Testar atualização real do Setup 8.9.3
-        shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: ./scripts/test_direct_upgrade.ps1 -CurrentSetup (Resolve-Path 'dist/Callas_Optimizer_Setup_x64.exe').Path
       - name: Disponibilizar Setup de teste
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
