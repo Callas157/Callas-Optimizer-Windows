@@ -35,6 +35,11 @@ from network_dns import DNS_PROVIDERS, DNS_REVERSALS, change_dns, provider_statu
 HOME = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "CallasTeck"
 BACKUP = HOME / "actions_backup.json"
 LOG = HOME / "acoes.log"
+LOG_NAMES = ("limpeza.log", "instalacoes.log", "atualizacoes.log", "callas_teck.log", "acoes.log")
+LOG_MAX_BYTES = 1024 * 1024
+LOG_KEEP_BYTES = 256 * 1024
+WORK_FILE = re.compile(r"(?:acao-[a-f0-9]{32}\.(?:json|progress)|updater-[a-f0-9]{32}\.status)")
+WORK_FILE_MAX_AGE = 24 * 60 * 60
 REPORT_MESSAGE_LIMIT = 5000
 PROFILE_MISMATCH = 3
 MAX_SHUTDOWN_MINUTES = 315_360_000 // 60
@@ -523,7 +528,8 @@ def edge(uninstall):
     if uninstall:
         location = next((path for path in edge_install_dirs() if (path / "msedge.exe").is_file()),
                         next(edge_install_dirs()))
-        found=sorted(location.glob("*/Installer/setup.exe"),reverse=True) if location.exists() else []
+        found=sorted(location.glob("*/Installer/setup.exe"),reverse=True,
+                     key=lambda path: tuple(int(part) for part in re.findall(r"\d+", path.parent.parent.name))) if location.exists() else []
         if not found:raise RuntimeError("Desinstalador Edge não encontrado ou protegido nesta edição.")
         verify_authenticode(found[0], r"Microsoft Corporation")
         return cmd(str(found[0]),"--uninstall","--system-level","--verbose-logging","--force-uninstall")
@@ -664,7 +670,7 @@ def restore_all():
                       lambda: energy(False), lambda: hibernate(True)):
         try:
             results.append(operation())
-        except (OSError, ValueError, RuntimeError) as exc:
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
             failures.append(str(exc))
     if failures:
         raise RuntimeError("\n".join(results + failures))
@@ -678,6 +684,42 @@ def log_action(action_id, result):
             f.write(time.strftime("[%Y-%m-%d %H:%M:%S] ") + action_id + " " + result[-REPORT_MESSAGE_LIMIT:] + "\n")
     except OSError:
         pass
+
+
+def clean_work_files():
+    """Limita os logs e remove relatórios que sobraram de execuções interrompidas."""
+    for name in LOG_NAMES:
+        path = HOME / name
+        temporary = None
+        try:
+            size = path.lstat().st_size
+            if path.is_symlink() or size <= LOG_MAX_BYTES:
+                continue
+            with path.open("rb") as stream:
+                stream.seek(size - LOG_KEEP_BYTES)
+                stream.readline()  # Descarta a linha cortada ao meio.
+                recent = stream.read()
+            with NamedTemporaryFile(dir=HOME, suffix=".tmp", delete=False) as output:
+                temporary = Path(output.name)
+                output.write(recent)
+            temporary.replace(path)
+        except OSError:
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass
+    try:
+        entries = list(HOME.iterdir())
+    except OSError:
+        return
+    limit = time.time() - WORK_FILE_MAX_AGE
+    for path in entries:
+        try:
+            if WORK_FILE.fullmatch(path.name) and path.lstat().st_mtime < limit:
+                path.unlink()
+        except OSError:
+            continue
 
 
 def execute(action_id, *, progress=None, shutdown_minutes=None):

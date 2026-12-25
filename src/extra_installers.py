@@ -25,6 +25,22 @@ WINGET_INSTALLER_FALLBACK = {
     0x8A150045,  # Source open failed
     0x8A15004B,  # Failed to open all sources
 }
+WINGET_CURRENT = {
+    0x8A15002B,  # No applicable update found
+    0x8A150061,  # Package already installed
+}
+WINGET_REBOOT = 0x8A150109  # Installed, restart required to finish
+WINGET_ERRORS = {
+    0x8A150011: "O arquivo baixado não corresponde ao hash publicado no WinGet. Nada foi instalado.",
+    0x8A150101: "O aplicativo está aberto. Feche-o e tente novamente.",
+    0x8A150102: "Outra instalação está em andamento. Aguarde e tente novamente.",
+    0x8A150103: "Há arquivos do aplicativo em uso. Feche-o e tente novamente.",
+    0x8A150105: "Não há espaço suficiente no disco.",
+    0x8A150107: "Sem conexão com a Internet.",
+    0x8A15010A: "Reinicie o Windows e tente novamente.",
+    0x8A15010C: "A instalação foi cancelada.",
+    0x8A15010F: "Uma política deste computador bloqueia a instalação.",
+}
 SPOTIFY_PACKAGE = "SpotifyAB.SpotifyMusic_zpdnekdrzrea0"
 SPOTIFY_STORE_ID = "9NCBCSZSJRSB"
 
@@ -379,7 +395,8 @@ def upgrade_program(app_id: str, notify) -> str:
         try:
             result = subprocess.run(
                 [str(winget_path()), "upgrade", "--id", package_id, "--exact",
-                 "--source", "winget", "--interactive", "--disable-interactivity"],
+                 "--source", "winget", "--interactive", "--accept-package-agreements",
+                 "--accept-source-agreements", "--disable-interactivity"],
                 stdin=subprocess.DEVNULL, creationflags=NO_WINDOW,
             )
         except FileNotFoundError:
@@ -389,8 +406,7 @@ def upgrade_program(app_id: str, notify) -> str:
             if code == 0x8A15002B:
                 return "O WinGet não encontrou atualização aplicável para este aplicativo."
             if code not in WINGET_INSTALLER_FALLBACK:
-                _check_setup_exit(result.returncode)
-                return "Atualização pelo WinGet concluída."
+                return _check_winget_exit(result.returncode, app_id) or "Atualização pelo WinGet concluída."
 
     if CATALOG[app_id].get("winget_only"):
         raise RuntimeError("WinGet indisponível para atualização. Confira o site oficial.")
@@ -468,6 +484,19 @@ def _check_setup_exit(code: int, app_id: str | None = None) -> None:
         raise RuntimeError("O Brave já está instalando ou atualizando em segundo plano. "
                            "Aguarde e tente de novo (0x80040719).")
     raise RuntimeError(f"O instalador retornou o código {code} (0x{code & 0xFFFFFFFF:08X}).")
+
+
+def _check_winget_exit(code: int, app_id: str) -> str | None:
+    """Traduz os códigos do WinGet e devolve um aviso quando houver."""
+    unsigned = code & 0xFFFFFFFF
+    if unsigned in WINGET_CURRENT:
+        return "O WinGet informa que o aplicativo já está instalado e atualizado."
+    if unsigned == WINGET_REBOOT:
+        return "Instalação concluída. Reinicie o Windows para finalizar."
+    if unsigned in WINGET_ERRORS:
+        raise RuntimeError(WINGET_ERRORS[unsigned])
+    _check_setup_exit(code, app_id)
+    return None
 
 
 @contextmanager
@@ -553,7 +582,7 @@ def resolve_nvidia_release() -> str:
     return match[0]
 
 
-def download_and_open(app_id: str, notify) -> None:
+def download_and_open(app_id: str, notify) -> str | None:
     """Executa apenas o instalador oficial verificado e espera a conclusão."""
     if os.name != "nt":
         raise OSError("Os instaladores são exclusivos para Windows.")
@@ -573,8 +602,7 @@ def download_and_open(app_id: str, notify) -> None:
              "--accept-source-agreements", "--disable-interactivity"],
             stdin=subprocess.DEVNULL, creationflags=NO_WINDOW, shell=False,
         )
-        _check_setup_exit(result.returncode, app_id)
-        return
+        return _check_winget_exit(result.returncode, app_id)
     expected_sha256 = None
     if app_id == "nvidia":
         notify("Consultando a versão oficial da NVIDIA…", -1)

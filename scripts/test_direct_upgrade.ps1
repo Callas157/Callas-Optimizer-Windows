@@ -51,6 +51,9 @@ $marker=Join-Path $destination 'installed.marker'
 if (!(Test-Path -LiteralPath $app -PathType Leaf) -or !(Test-Path -LiteralPath $marker -PathType Leaf)) {
     throw 'Setup 8.9.3 nao instalou no destino previsto'
 }
+# Simula uma biblioteca que so existia na versao antiga.
+$stale=Join-Path $destination '_internal/biblioteca-antiga.dll'
+Set-Content -LiteralPath $stale -Value 'antiga'
 # Nao chamar o app 8.9.3 no smoke: a versao antiga pode nao abrir em
 # determinadas maquinas; o objetivo e testar o caminho de migracao por Setup.
 Install-Silent $CurrentSetup 'Salto direto 8.9.3 para atual'
@@ -60,6 +63,7 @@ $icon=Join-Path $destination 'CallasOptimizer.ico'
 foreach($p in @($app,$marker,$runtime,$qt,$icon)) {
     if (!(Test-Path -LiteralPath $p)) { throw "Componente ausente apos upgrade direto: $p" }
 }
+if (Test-Path -LiteralPath $stale) { throw 'Biblioteca da versao antiga permaneceu em _internal.' }
 $env:QT_QPA_PLATFORM='offscreen'
 $env:CALLAS_SMOKE='1'
 $smoke=Start-Process -FilePath $app -ArgumentList '--self-test' -Wait -PassThru
@@ -129,5 +133,21 @@ try {
 # Desinstalar a versao de teste para nao interferir nos testes de instalacao normais.
 $uninstaller=Join-Path $destination 'unins000.exe'
 if (!(Test-Path -LiteralPath $uninstaller -PathType Leaf)) { throw 'Desinstalador nao encontrado' }
+# Com o Callas aberto, a desinstalacao silenciosa deve desistir sem apagar nada.
+$env:QT_QPA_PLATFORM='windows'
+$open=Start-Process -FilePath $app -PassThru
+try {
+    $limit=[Diagnostics.Stopwatch]::StartNew()
+    do { Start-Sleep -Milliseconds 200; $open.Refresh() } while (!$open.HasExited -and !$open.MainWindowHandle -and $limit.Elapsed.TotalSeconds -lt 20)
+    if ($open.HasExited -or !$open.MainWindowHandle) { throw 'O Callas nao abriu para o teste de desinstalacao.' }
+    $blocked=Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
+    if ($blocked.ExitCode -eq 0 -or !(Test-Path -LiteralPath $app -PathType Leaf)) {
+        throw 'A desinstalacao prosseguiu com o Callas aberto.'
+    }
+} finally {
+    if (!$open.HasExited) { Stop-Process -Id $open.Id; $open.WaitForExit() }
+}
+Write-Host 'Desinstalacao bloqueada enquanto o Callas estava aberto.'
 $exit=Start-Process -FilePath $uninstaller -ArgumentList '/VERYSILENT /NORESTART /SUPPRESSMSGBOXES' -Wait -PassThru
 if ($exit.ExitCode -notin @(0,3010)) { throw "Desinstalacao de teste falhou: $($exit.ExitCode)" }
+if (Test-Path -LiteralPath $app) { throw 'O executavel permaneceu apos a desinstalacao.' }

@@ -6,6 +6,7 @@ import json
 import math
 import os
 import subprocess
+import time
 
 from extra_installers import powershell_env, powershell_path
 
@@ -110,10 +111,27 @@ def _cpu_and_disk() -> tuple[float | None, float | None]:
     return _valid_temperature(values.get("cpu")), _valid_temperature(values.get("disk"))
 
 
+# Sem sensor de CPU, repetir a consulta a cada poucos segundos só gasta processador:
+# cada leitura abre um PowerShell. Guarda o disco e tenta de novo depois do intervalo.
+_RETRY_WITHOUT_CPU_SENSOR = 60.0
+_retry_after = 0.0
+_last_disk: float | None = None
+
+
+def _cpu_and_disk_throttled() -> tuple[float | None, float | None]:
+    global _retry_after, _last_disk
+    if time.monotonic() < _retry_after:
+        return None, _last_disk
+    cpu, disk = _cpu_and_disk()
+    _last_disk = disk
+    _retry_after = time.monotonic() + _RETRY_WITHOUT_CPU_SENSOR if cpu is None else 0.0
+    return cpu, disk
+
+
 def read_temperatures(adapter: tuple[int, int, int] | None) -> tuple[float | None, float | None, float | None]:
     if os.name != "nt":
         return None, None, None
-    cpu, disk = _cpu_and_disk()
+    cpu, disk = _cpu_and_disk_throttled()
     try:
         gpu = _gpu_temperature(adapter) if adapter is not None else None
     except (OSError, ValueError, OverflowError):

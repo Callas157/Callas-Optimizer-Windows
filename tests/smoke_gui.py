@@ -672,6 +672,25 @@ with patch('app.confirmar', side_effect=confirm_while_update_starts), \
     worker.start_clean()
     start.assert_not_called()
 worker.update_mode = ''
-worker.close()
+
+# Sem pendrive, a busca do Ventoy informa o usuário em vez de falhar.
+for update, expected in ((True, 'Nenhum pendrive Ventoy'), (False, 'Nenhum pendrive USB')):
+    worker.ventoy_thread = SimpleNamespace(update=update, secure_boot=True)
+    worker.choose_ventoy_usb([], '')
+    assert expected in worker.ventoy_status.text()
+
+# Fechar durante o download pede confirmação e encerra o atualizador.
+updater = Mock()
+updater.poll.return_value = None
+worker.updater_process = updater
+worker.update_mode = 'install'
+with patch('app.confirmar', return_value=False):
+    assert not worker.close()
+updater.terminate.assert_not_called()
+assert worker.update_mode == 'install'
+with patch('app.confirmar', return_value=True):
+    assert worker.close()
+updater.terminate.assert_called_once()
+assert worker.update_mode == ''
 temperature_probe.stop()
 print('Execução e relato de tarefas, convivência com a atualização: OK')

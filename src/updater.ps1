@@ -98,6 +98,25 @@ function Confirm-StagedSetupIdentity([string]$path) {
     }
     Log ('Setup confirmado para UAC: '+$path+'; descricao: '+$info.FileDescription.Trim())
 }
+function Remove-AbandonedDownloads([string]$root) {
+    # Apaga somente arquivos com os nomes criados por este script, sem recursao
+    # e sem seguir links, pois a pasta fica no perfil do usuario.
+    $limit=(Get-Date).AddDays(-1)
+    $link=[IO.FileAttributes]::ReparsePoint
+    foreach ($version in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue)) {
+        if ($version.Name -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -or ($version.Attributes -band $link)) { continue }
+        foreach ($session in @(Get-ChildItem -LiteralPath $version.FullName -Directory -ErrorAction SilentlyContinue)) {
+            if ($session.Name -cnotmatch '^[0-9a-f]{32}$' -or ($session.Attributes -band $link) -or
+                $session.LastWriteTime -gt $limit) { continue }
+            foreach ($name in @('Callas Optimizer.exe',('CallasOptimizer-'+$version.Name+'.exe'))) {
+                try { [IO.File]::Delete((Join-Path $session.FullName $name)) } catch {}
+            }
+            try { [IO.Directory]::Delete($session.FullName) } catch {}
+        }
+        # Delete so remove pastas vazias.
+        try { [IO.Directory]::Delete($version.FullName) } catch {}
+    }
+}
 function Move-Retry([string]$source,[string]$destination) {
     # PyInstaller onefile mantem um processo supervisor vivo por instantes
     # apos a janela fechar. Aguarda a liberacao do arquivo com limite.
@@ -180,6 +199,7 @@ try {
     $targetDir=Split-Path -Parent $fullTarget
     $stageDir=Join-Path $HomeFolder 'updates'
     New-Item -ItemType Directory -Path $stageDir -Force | Out-Null
+    Remove-AbandonedDownloads $stageDir
     # A elevacao UAC deve referenciar o nome legivel do produto, nunca um GUID.
     # Nome de pasta por versao evita mistura entre arquivos de Releases distintas.
     $versionDir = Join-Path $stageDir $latest.Tag
@@ -222,6 +242,7 @@ try {
         } finally {
             Remove-Item -LiteralPath $staged -Force -ErrorAction SilentlyContinue
             try { [IO.Directory]::Delete($sessionDir) } catch {}
+            try { [IO.Directory]::Delete($versionDir) } catch {}
         }
     }
     $neighbor=Join-Path $targetDir ('.callas-update-'+[guid]::NewGuid().ToString('N')+'.exe')

@@ -7,7 +7,6 @@ from datetime import datetime
 import json
 import os
 from pathlib import Path
-import platform
 import shutil
 import subprocess
 import sys
@@ -31,7 +30,7 @@ from cleaner import (
 )
 from windows_actions import (
     ACTIONS, BY_ROUTE, HOME as ACTION_HOME, MAX_SHUTDOWN_MINUTES, PROFILE_MISMATCH, ElevatedAction,
-    admin, applied_action_backups, desktop_user_matches, dns_provider_status, edge_installed, log_action,
+    LOG_NAMES, admin, applied_action_backups, clean_work_files, desktop_user_matches, dns_provider_status, edge_installed, log_action,
     remaining_shutdown_minutes,
     worker as run_windows_action,
 )
@@ -46,7 +45,8 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.49"
+APP_VERSION = "8.9.50"
+RUNNING_MUTEX = r"Global\CallasOptimizerRunning"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -220,6 +220,7 @@ def header_logo() -> QPixmap:
 def runtime_files() -> None:
     """Prepara a pasta de dados e confere os scripts empacotados."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    clean_work_files()
     for name in ("updater.ps1", "extensions.ps1", "undo_extensions.ps1"):
         if not (runtime_dir() / name).is_file():
             raise FileNotFoundError(f"Recurso da aplicação não encontrado: {name}")
@@ -781,6 +782,7 @@ class MainWindow(QMainWindow):
         self.updater_process: subprocess.Popen | None = None
         self.update_timer: QTimer | None = None
         self.update_mode = ""
+        self.update_ready = False
         self.update_status = DATA_DIR / ("updater-" + uuid.uuid4().hex + ".status")
         self.update_elapsed = 0
         self.pages: dict[str, QScrollArea] = {}
@@ -988,6 +990,8 @@ class MainWindow(QMainWindow):
             self.setTabOrder(previous, current)
 
     def refresh_system_metrics(self):
+        if self.isMinimized():
+            return  # Ninguém vê o painel; evita consultas em segundo plano.
         if os.name == "nt":
             self._refresh_windows_metrics()
         self._refresh_gpu_metrics()
@@ -2030,7 +2034,7 @@ class MainWindow(QMainWindow):
         if update:
             disks = [disk for disk in disks if disk.ventoy_volume()]
         if not disks:
-            message = ("Nenhum pendrive Ventoy disponível para atualização." if scan.update else
+            message = ("Nenhum pendrive Ventoy disponível para atualização." if update else
                        "Nenhum pendrive USB gravável disponível.")
             self.show_ventoy_progress(message, -1)
             return
@@ -2075,7 +2079,6 @@ class MainWindow(QMainWindow):
         log_action("ventoy", error or result)
 
     def install_extra(self, app_id: str, upgrade: bool = False):
-        app_id = program_key(app_id)
         if self.installing_program or (self.extra_installer and self.extra_installer.isRunning()):
             return
         if self.update_mode == "install" and self.updater_process:
@@ -2126,7 +2129,7 @@ class MainWindow(QMainWindow):
         if self.installing_program is None:
             return
         for card, (primary, upgrade, progress, status) in self.program_controls.items():
-            if program_key(card) != self.installing_program:
+            if card != self.installing_program:
                 continue
             primary.hide()
             upgrade.hide()
@@ -2150,7 +2153,7 @@ class MainWindow(QMainWindow):
                     "O instalador terminou. O programa ainda não foi localizado; "
                     "revise a instalação do fabricante.")
         for card, (_, _, progress, status) in self.program_controls.items():
-            if program_key(card) == app_id:
+            if card == app_id:
                 progress.finish(ok)
                 progress.hide()
                 status.setText(message)
@@ -2311,6 +2314,7 @@ class MainWindow(QMainWindow):
                     self.update_progress.advance(int(parts[1]))
                     self.update_note.setText(parts[2])
             if self.update_mode == "install" and status == "READY" and process_exit is None:
+                self.update_ready = True
                 self.update_timer.stop()
                 self.status_message("Atualização verificada. Fechando para instalar...")
                 self.update_note.setText("Instalador verificado. Abrindo a instalação…")
@@ -2363,7 +2367,15 @@ class MainWindow(QMainWindow):
             self.update_status.unlink(missing_ok=True)
         except OSError:
             pass
+        # Sem isto, um atualizador abandonado por tempo limite instalaria a nova
+        # versão mais tarde, quando o usuário fechasse a janela.
+        if not success and self.updater_process is not None and self.updater_process.poll() is None:
+            try:
+                self.updater_process.terminate()
+            except OSError:
+                pass
         self.updater_process = None
+        self.update_ready = False
         self.update_mode = ""
         self.top_check.setEnabled(True)
         self.update_progress.finish(success)
@@ -2408,7 +2420,7 @@ class MainWindow(QMainWindow):
 
     def load_logs(self):
         result = []
-        for name in ("limpeza.log", "instalacoes.log", "atualizacoes.log", "callas_teck.log", "acoes.log"):
+        for name in LOG_NAMES:
             path = DATA_DIR / name
             if not path.is_file():
                 continue
@@ -2458,6 +2470,14 @@ class MainWindow(QMainWindow):
                 f"{self.native_task_name} continuará em segundo plano. Fechar o Callas agora?"):
             event.ignore()
             return
+        if self.update_mode == "install" and not self.update_ready:
+            if not confirmar(self, "Atualização em andamento",
+                             "A nova versão ainda está sendo baixada. Cancelar a atualização e fechar o Callas?"):
+                event.ignore()
+                return
+            # O download pode ter terminado enquanto a pergunta estava aberta.
+            if self.update_mode == "install" and not self.update_ready:
+                self.update_failed("Atualização cancelada.")
         self.shutdown_countdown.stop()
         self.home_timer.stop()
         if not self.gpu_pending:
@@ -2498,7 +2518,19 @@ def bring_startup_to_front(window):
         pass
 
 
+def hold_running_mutex():
+    """Sinaliza ao desinstalador que há um processo do Callas em uso."""
+    if os.name != "nt":
+        return None
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel.CreateMutexW.restype = wintypes.HANDLE
+    # O Windows libera o identificador quando o processo termina.
+    return kernel.CreateMutexW(None, False, RUNNING_MUTEX)
+
+
 def main():
+    hold_running_mutex()
     if "--callas-task" in sys.argv:
         try:
             index = sys.argv.index("--callas-task")

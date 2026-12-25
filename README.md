@@ -58,6 +58,7 @@ A edição instalada usa o Setup com UAC para atualizar Program Files. Quem poss
 - `src/extensions.ps1` e `src/undo_extensions.ps1`: configuração e reversão das políticas locais de extensões do Brave.
 - `assets/icons/`: Fênix aprovada em PNG e ícones SVG auxiliares; `scripts/make_icon.py` gera ICO multirresolução para a aplicação e os atalhos durante a compilação.
 - `requirements-build.txt`: dependências do ambiente de compilação.
+- `requirements-build.lock`: versões e hashes usados pelo GitHub Actions. O comando para gerar o arquivo está no início dele.
 - `scripts/build.py`: PyInstaller no **Windows x64**; o executável fica em `dist/`.
 - `scripts/check_version.py`, `scripts/verify_build.py`, `tests/`: integridade, proteção contra erros e testes de interface.
 - `.github/workflows/release.yml`: constrói, testa, distribui somente o Setup e remove executáveis portáteis antigos das Releases.

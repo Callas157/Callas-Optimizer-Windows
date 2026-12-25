@@ -1,3 +1,15 @@
+## v8.9.50 — Correções na Central, instalador e segurança
+
+- Corrige a instalação e a atualização de aplicativos pela Central, que falhavam ao iniciar nas versões 8.9.48 e 8.9.49. Esse erro também impediu a publicação delas.
+- Corrige a mensagem do Ventoy quando nenhum pendrive é encontrado e a escolha do desinstalador do Edge quando há mais de uma versão na pasta.
+- Mostra mensagens claras para os erros comuns do WinGet, como aplicativo aberto, falta de espaço, reinício pendente ou bloqueio por política.
+- Fechar o Callas durante o download de uma atualização agora pede confirmação e cancela o processo. Um download que passou do tempo limite também é encerrado.
+- O instalador remove bibliotecas da versão anterior, informa a própria versão ao Windows e avisa quando a pasta escolhida fica fora de Arquivos de Programas. Ele exige Windows 10 1809 ou superior, limite do Qt.
+- A desinstalação espera o Callas ser fechado, para não deixar arquivos para trás.
+- Reduz o uso de processador: o painel para de coletar dados com a janela minimizada e, sem sensor de CPU, consulta a temperatura a cada 60 segundos.
+- Limita o tamanho dos logs e remove downloads e relatórios de execuções interrompidas.
+- Fixa por hash as dependências de compilação e as ações do GitHub, e restringe o token de publicação.
+
 ## v8.9.49 — Reorganização automática dos cartões
 
 - A grade considera somente aplicativos visíveis ao calcular linhas e colunas. Ao ocultar ou restaurar cartões, os demais se reorganizam sem deixar espaços vazios.
