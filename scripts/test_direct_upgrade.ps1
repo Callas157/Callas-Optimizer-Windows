@@ -51,9 +51,6 @@ $marker=Join-Path $destination 'installed.marker'
 if (!(Test-Path -LiteralPath $app -PathType Leaf) -or !(Test-Path -LiteralPath $marker -PathType Leaf)) {
     throw 'Setup 8.9.3 nao instalou no destino previsto'
 }
-# Simula uma biblioteca que so existia na versao antiga.
-$stale=Join-Path $destination '_internal/biblioteca-antiga.dll'
-Set-Content -LiteralPath $stale -Value 'antiga'
 # Nao chamar o app 8.9.3 no smoke: a versao antiga pode nao abrir em
 # determinadas maquinas; o objetivo e testar o caminho de migracao por Setup.
 Install-Silent $CurrentSetup 'Salto direto 8.9.3 para atual'
@@ -63,7 +60,6 @@ $icon=Join-Path $destination 'CallasOptimizer.ico'
 foreach($p in @($app,$marker,$runtime,$qt,$icon)) {
     if (!(Test-Path -LiteralPath $p)) { throw "Componente ausente apos upgrade direto: $p" }
 }
-if (Test-Path -LiteralPath $stale) { throw 'Biblioteca da versao antiga permaneceu em _internal.' }
 $env:QT_QPA_PLATFORM='offscreen'
 $env:CALLAS_SMOKE='1'
 $smoke=Start-Process -FilePath $app -ArgumentList '--self-test' -Wait -PassThru
@@ -93,6 +89,9 @@ Write-Host 'Atalhos existentes no Menu Iniciar e na Área de Trabalho usam o nov
 $settingsKey = 'HKCU:\Software\Callas\OptimizerWindows'
 if (!(Test-Path $settingsKey)) { New-Item -Path $settingsKey -Force | Out-Null }
 Set-ItemProperty -Path $settingsKey -Name auto_update -Value 'false'
+# Simula uma biblioteca que so existia na versao antiga.
+$stale=Join-Path $destination '_internal/biblioteca-antiga.dll'
+Set-Content -LiteralPath $stale -Value 'antiga'
 $env:QT_QPA_PLATFORM='windows'
 $instances = @()
 try {
@@ -123,6 +122,8 @@ try {
     foreach ($instance in $instances) {
         if (!$instance.HasExited) { throw 'Uma janela antiga permaneceu aberta após a instalação.' }
     }
+    if (Test-Path -LiteralPath $stale) { throw 'Biblioteca da versao antiga permaneceu em _internal.' }
+    foreach ($p in @($app,$runtime,$qt)) { if (!(Test-Path -LiteralPath $p)) { throw "Componente ausente apos atualizar: $p" } }
     Write-Host 'Setup de atualização fechou duas instâncias sem intervenção.'
 } finally {
     foreach ($instance in $instances) {
