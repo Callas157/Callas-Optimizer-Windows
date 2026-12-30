@@ -1,4 +1,5 @@
 PySide6-Essentials==6.9.3
 pyinstaller==6.16.0
+iroh==2.0.0
 truststore==0.10.5
 pyflakes==3.4.0

@@ -44,6 +44,8 @@ args = [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean',
         '--name', 'Callas_Optimizer_Windows_x64', '--icon', str(icon_file),
         '--version-file', str(version_file),
         '--hidden-import', 'PySide6.QtSvg',
+        '--hidden-import', 'remote_windows',
+        '--collect-all', 'iroh',
         '--distpath', str(ROOT / 'dist'),
         '--workpath', str(ROOT / 'build'),
         '--specpath', str(ROOT / 'build')]
