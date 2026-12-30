@@ -41,11 +41,12 @@ from extra_installers import (
 from gpu_usage import GpuMonitor
 from hardware_temperatures import read_temperatures
 from network_dns import DNS_PROVIDERS, DNS_REVERSALS
+from remote_page import RemotePage
 from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.50"
+APP_VERSION = "8.9.51"
 RUNNING_MUTEX = r"Global\CallasOptimizerRunning"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
@@ -418,6 +419,7 @@ def menu_icon(route: str, color: str = "#c7cefb") -> QIcon:
         "programs": '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
         "drivers": '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/>',
         "logs": '<path d="M4 6h16M4 12h16M4 18h16"/>',
+        "remote": '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
         "about": '<circle cx="12" cy="12" r="9"/><path d="M12 10v7M12 7h.01"/>',
     }
     markup = paths.get(route, paths["about"])
@@ -805,6 +807,8 @@ class MainWindow(QMainWindow):
 
         if os.environ.get("CALLAS_SMOKE") != "1" and self.settings.value("auto_update", True, type=bool):
             QTimer.singleShot(1800, lambda: self.check_update(False))
+        if os.environ.get("CALLAS_SMOKE") != "1" and "--self-test" not in sys.argv:
+            QTimer.singleShot(1200, self.remote_page.autostart)
 
     def _main_area(self):
         central = QWidget()
@@ -878,6 +882,7 @@ class MainWindow(QMainWindow):
         self._clean_page()
         self._program_page()
         self._drivers_page()
+        self._remote_page()
         self._update_page()
         self._logs_page()
         self._about_page()
@@ -960,6 +965,13 @@ class MainWindow(QMainWindow):
         tools_box.addLayout(self.home_tools_grid)
         col.addWidget(tools)
 
+        self.remote_banner = action_button("Conexão remota com Android  ›  controle este PC pelo celular",
+                                           lambda: self.goto("remote"), True)
+        self.remote_banner.setIcon(menu_icon("remote", "#ffffff"))
+        self.remote_banner.setAccessibleName("Conexão remota com Android")
+        self.remote_banner.setMinimumHeight(54)
+        col.addWidget(self.remote_banner)
+
         footer = QHBoxLayout()
         footer.setSpacing(8)
         footer_buttons = []
@@ -985,9 +997,23 @@ class MainWindow(QMainWindow):
         self.home_timer.setInterval(2500)
         self.home_timer.timeout.connect(self.refresh_system_metrics)
         self._refresh_home_layout()
-        tab_order = [self.pages["home"], *self.home_tiles, *self.home_tool_buttons, *footer_buttons]
+        tab_order = [self.pages["home"], *self.home_tiles, *self.home_tool_buttons, self.remote_banner, *footer_buttons]
         for previous, current in zip(tab_order, tab_order[1:]):
             self.setTabOrder(previous, current)
+
+    def _remote_page(self):
+        col = self._page("remote", "Conexão remota com Android",
+                         "Veja e controle este computador pelo celular, de qualquer rede.", content_width=1200)
+
+        def desktop(ffmpeg):
+            if os.name != "nt":
+                return None
+            from remote_windows import WindowsDesktop
+            return WindowsDesktop(ffmpeg)
+
+        self.remote_page = RemotePage(desktop)
+        col.addWidget(self.remote_page)
+        col.addStretch(1)
 
     def refresh_system_metrics(self):
         if self.isMinimized():
@@ -1664,6 +1690,8 @@ class MainWindow(QMainWindow):
         else:
             self.home_timer.stop()
             self._cpu_snapshot = None
+        if route == "remote":
+            self.remote_page.shown()
         if route == "shutdown":
             self.refresh_shutdown_timer()
             self.shutdown_countdown.start()
@@ -2480,6 +2508,7 @@ class MainWindow(QMainWindow):
                 self.update_failed("Atualização cancelada.")
         self.shutdown_countdown.stop()
         self.home_timer.stop()
+        self.remote_page.shutdown()
         if not self.gpu_pending:
             self.gpu_monitor.close()
         event.accept()
@@ -2553,6 +2582,12 @@ def main():
             raise RuntimeError("Navegacao incompleta")
         w.goto("clean")
         w.goto("programs")
+        from remote_service import load_iroh
+        load_iroh()  # a biblioteca da conexão remota precisa ir junto no pacote
+        if os.name == "nt":
+            from remote_windows import WindowsDesktop
+            WindowsDesktop(None)  # confere as assinaturas das funções do Windows
+        w.goto("remote")
         if w.program_icons["ventoy"].pixmap().isNull():
             raise RuntimeError("Ícone do Ventoy não carregado.")
         w.close()

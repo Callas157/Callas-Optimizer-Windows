@@ -1,3 +1,13 @@
+## v8.9.51 — Conexão remota com Android
+
+- Nova tela **Conexão remota com Android**, acessada pelo botão no fim da tela inicial.
+- Controle o PC pelo celular com o aplicativo Android do Callas OS (o mesmo APK da versão Linux): tela, mouse, teclado, troca de janelas entre monitores e desligar, reiniciar ou suspender.
+- Funciona por Wi-Fi ou dados móveis, com criptografia ponta a ponta, e aceita somente celulares pareados.
+- Instale o aplicativo no celular pelo QR Code ou por cabo USB, com tutorial na própria tela.
+- Opções para ligar o PC remotamente (Wake-on-LAN) e configurar o acionamento pela Alexa.
+- Funciona somente enquanto o Callas estiver aberto (pode ficar minimizado) e o Windows estiver desbloqueado. Não roda em segundo plano.
+- Ao ativar, baixa o FFmpeg (cerca de 105 MB), verificado por SHA-256.
+
 ## v8.9.50 — Correções na Central, instalador e segurança
 
 - Corrige a instalação e a atualização de aplicativos pela Central, que falhavam ao iniciar nas versões 8.9.48 e 8.9.49. Esse erro também impediu a publicação delas.

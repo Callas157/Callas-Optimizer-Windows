@@ -56,6 +56,11 @@ Name: "{autodesktop}\Callas Optimizer"; Filename: "{app}\{#MyAppExe}"; WorkingDi
 [Registry]
 Root: HKLM; Subkey: "Software\CallasTeck"; Flags: uninsdeletekeyifempty
 Root: HKLM; Subkey: "Software\CallasTeck\CallasOptimizer"; ValueType: string; ValueName: "InstallDir"; ValueData: "{app}"; Flags: uninsdeletekey
+[UninstallDelete]
+; Chave, celulares pareados e programas baixados pela conexao remota.
+Type: filesandordirs; Name: "{commonappdata}\CallasOptimizerRemoto"
+[UninstallRun]
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Callas Optimizer - Conexao remota"""; Flags: runhidden; RunOnceId: "CallasRemoteFirewall"
 [Run]
 Filename: "{app}\{#MyAppExe}"; Description: "Iniciar Callas Optimizer"; Flags: shellexec nowait postinstall skipifsilent; Check: not IsCallasUpdate
 

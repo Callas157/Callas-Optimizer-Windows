@@ -31,7 +31,15 @@ win.show()
 app.processEvents()
 assert win.isVisible()
 assert win.minimumWidth() <= 810
-assert len(win.pages) == 18, len(win.pages)
+assert len(win.pages) == 19, len(win.pages)
+win.goto("remote")
+assert win.stack.currentWidget() is win.pages["remote"]
+assert win.remote_page.toggle.text() == "Ativar conexão remota" and win.remote_page.service is None
+for place in range(3):
+    win.remote_page.tabs[place].click()
+    assert [section.isVisible() for section in win.remote_page.sections] == [place == 0, place == 1, place == 2]
+win.goto("home")
+assert win.remote_banner.isVisible()
 assert not win.findChildren(QSplitter)
 header = win.findChild(QLabel, "Header").parentWidget()
 logo = next(item.pixmap().toImage() for item in header.findChildren(QLabel) if not item.pixmap().isNull())
@@ -106,7 +114,7 @@ for title, route in (
     ("Windows Update", "windows_update"), ("Privacidade", "privacy"), ("Desligamento", "shutdown"),
     ("Microsoft Edge", "edge"), ("Menu clássico", "classic"), ("WinUtil", "winutil"),
     ("Ponto de restauração", "restore_point"), ("Restaurar padrões", "restore"),
-    ("Registros", "logs"), ("Sobre", "about"),
+    ("Conexão remota com Android", "remote"), ("Registros", "logs"), ("Sobre", "about"),
 ):
     assert not shortcuts[title].isHidden(), title
     button = shortcuts[title]
@@ -129,7 +137,7 @@ for title in (
     "Programas", "Limpeza Total", "Modo Gamer", "Reparar Windows", "Drivers",
     "Rede e DNS", "Windows Update", "Inicialização", "Privacidade", "Desligamento",
     "Microsoft Edge", "Menu clássico", "WinUtil", "Ponto de restauração", "Restaurar padrões",
-    "Registros", "Sobre",
+    "Conexão remota com Android", "Registros", "Sobre",
 ):
     QTest.keyClick(app.focusWidget(), Qt.Key.Key_Tab)
     assert app.focusWidget() is shortcuts[title], (title, app.focusWidget())
