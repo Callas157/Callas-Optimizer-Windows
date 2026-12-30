@@ -164,7 +164,7 @@ class RemotePage(QWidget):
         layout.addWidget(_label(
             "Tela, mouse, teclado, janelas entre monitores, desligar, no Wi-Fi ou no 4G. Só entra o celular "
             "que você parear, e a conexão é criptografada de ponta a ponta. Funciona enquanto o Callas estiver aberto "
-            "(pode ficar minimizado) e o Windows desbloqueado."))
+            "(pode ficar minimizado ou na bandeja, veja Configurações) e o Windows desbloqueado."))
         self.status = _plain()
         layout.addWidget(self.status)
         self.toggle = _button("Ativar conexão remota", self.turn, True)

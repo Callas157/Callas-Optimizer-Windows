@@ -21,7 +21,7 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QDialog, QFileDialog, QFileIconProvider, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
     QLabel, QLayout, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
-    QScrollArea, QSizePolicy, QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
+    QScrollArea, QSizePolicy, QSpinBox, QStackedWidget, QSystemTrayIcon, QMenu, QVBoxLayout, QWidget,
 )
 
 from cleaner import (
@@ -33,6 +33,10 @@ from windows_actions import (
     LOG_NAMES, admin, applied_action_backups, clean_work_files, desktop_user_matches, dns_provider_status, edge_installed, log_action,
     remaining_shutdown_minutes,
     worker as run_windows_action,
+)
+from desktop_mode import (
+    BACKGROUND_KEY, MINIMIZED_KEY, STARTUP_ARGUMENT, InstanceServer, autostart_available, autostart_enabled,
+    instance_name, notify_running, set_autostart, trim_memory,
 )
 from extra_installers import (
     CATALOG as EXTRA_APPS, available_upgrades, download_and_open, installed_program,
@@ -46,7 +50,7 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.51"
+APP_VERSION = "8.9.52"
 RUNNING_MUTEX = r"Global\CallasOptimizerRunning"
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
@@ -76,7 +80,6 @@ WINDOWS_SHORTCUTS = (
 
 APP_SHORTCUTS = (
     ("logs", "Registros"),
-    ("about", "Sobre"),
 )
 
 TOOL_PAGES = {
@@ -421,6 +424,8 @@ def menu_icon(route: str, color: str = "#c7cefb") -> QIcon:
         "logs": '<path d="M4 6h16M4 12h16M4 18h16"/>',
         "remote": '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
         "about": '<circle cx="12" cy="12" r="9"/><path d="M12 10v7M12 7h.01"/>',
+        "settings": '<circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7"/>'
+                    '<path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/>',
     }
     markup = paths.get(route, paths["about"])
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
@@ -746,9 +751,14 @@ class MainWindow(QMainWindow):
     program_updates_result = Signal(object, bool)
     temperature_result = Signal(object, object)
     gpu_result = Signal(object, object)
+    exited = Signal()
 
     def __init__(self):
         super().__init__()
+        self.tray: QSystemTrayIcon | None = None
+        self.quitting = False
+        self.background_notified = False
+        self.pending_update = ""
         self.setWindowTitle(f"Callas Optima {APP_VERSION}  |  Windows Edition")
         self.setWindowIcon(app_icon())
         # Borda e controles nativos (incluindo maximizar); a janela pode ser redimensionada.
@@ -806,7 +816,8 @@ class MainWindow(QMainWindow):
             self.status_message("Alguns recursos não puderam ser preparados.")
 
         if os.environ.get("CALLAS_SMOKE") != "1" and self.settings.value("auto_update", True, type=bool):
-            QTimer.singleShot(1800, lambda: self.check_update(False))
+            # Ao iniciar com o Windows, espera o sistema terminar de subir.
+            QTimer.singleShot(60000 if STARTUP_ARGUMENT in sys.argv else 1800, lambda: self.check_update(False))
         if os.environ.get("CALLAS_SMOKE") != "1" and "--self-test" not in sys.argv:
             QTimer.singleShot(1200, self.remote_page.autostart)
 
@@ -836,6 +847,12 @@ class MainWindow(QMainWindow):
         self.top_check = action_button("Verificar atualização", lambda: self.check_update(True), compact=True)
         bh.addWidget(self.top_check)
         bh.addWidget(label("v" + APP_VERSION, "Section"))
+        self.settings_button = action_button("", lambda: self.goto("settings"), compact=True)
+        self.settings_button.setIcon(menu_icon("settings", "#ffffff"))
+        self.settings_button.setIconSize(QSize(20, 20))
+        self.settings_button.setToolTip("Configurações")
+        self.settings_button.setAccessibleName("Configurações")
+        bh.addWidget(self.settings_button)
         col.addWidget(bar)
 
         self.stack = QStackedWidget()
@@ -885,7 +902,7 @@ class MainWindow(QMainWindow):
         self._remote_page()
         self._update_page()
         self._logs_page()
-        self._about_page()
+        self._settings_page()
         for route, (title, description) in TOOL_PAGES.items():
             self._tool_page(route, title, description)
         self.refresh_native_actions()
@@ -1584,7 +1601,7 @@ class MainWindow(QMainWindow):
         c, inner = card_layout()
         inner.addWidget(label("CANAL ESTÁVEL", "Section"))
         inner.addWidget(label("Versão atual: " + APP_VERSION, "CardTitle"))
-        inner.addWidget(label("Instalado em Program Files" if installed_mode() else "Edição portátil — instalador em Sobre"))
+        inner.addWidget(label("Instalado em Program Files" if installed_mode() else "Edição portátil — instalador em Configurações"))
         self.update_note = label("Pronto para consultar as Releases oficiais.")
         self.update_note.setTextFormat(Qt.TextFormat.PlainText)
         inner.addWidget(self.update_note)
@@ -1617,8 +1634,30 @@ class MainWindow(QMainWindow):
         col.addWidget(box)
         col.addStretch()
 
-    def _about_page(self):
-        col = self._page("about", "Sobre o Callas Optima")
+    def _settings_page(self):
+        col = self._page("settings", "Configurações")
+        options, controls = card_layout(compact=True)
+        options.setMaximumWidth(620)
+        controls.addWidget(label("INICIALIZAÇÃO E SEGUNDO PLANO", "Section"))
+        self.autostart_check = QCheckBox("Iniciar junto com o Windows")
+        self.background_check = QCheckBox("Continuar rodando em segundo plano ao fechar")
+        self.minimized_check = QCheckBox("Iniciar minimizado na bandeja")
+        for box, hint in (
+            (self.autostart_check, "O Callas abre sozinho quando você entra no Windows."),
+            (self.background_check, "O X esconde a janela na bandeja. Para encerrar, use Sair no ícone da bandeja."),
+            (self.minimized_check, "Quando iniciar com o Windows, abre direto na bandeja, sem mostrar a janela."),
+        ):
+            controls.addWidget(box)
+            controls.addWidget(label(hint))
+        self.background_check.setChecked(self.settings.value(BACKGROUND_KEY, False, type=bool))
+        self.minimized_check.setChecked(self.settings.value(MINIMIZED_KEY, False, type=bool))
+        self.autostart_check.toggled.connect(self.change_autostart)
+        self.background_check.toggled.connect(self.change_background)
+        self.minimized_check.toggled.connect(lambda flag: self.settings.setValue(MINIMIZED_KEY, flag))
+        self.autostart_note = label("Para iniciar com o Windows, instale o Callas em Arquivos de Programas.")
+        controls.addWidget(self.autostart_note)
+        self.refresh_startup_options(False)
+        col.addWidget(options)
         about, body = card_layout(compact=True)
         about.setMaximumWidth(620)
         brand = QHBoxLayout()
@@ -1627,7 +1666,7 @@ class MainWindow(QMainWindow):
         brand.addWidget(logo)
         details = QVBoxLayout()
         details.setSpacing(4)
-        details.addWidget(label("Callas Optima", "CardTitle"))
+        details.addWidget(label("Sobre o Callas Optima", "CardTitle"))
         details.addWidget(label(f"Versão {APP_VERSION} · Windows 11 x64"))
         brand.addLayout(details, 1)
         body.addLayout(brand)
@@ -1646,6 +1685,110 @@ class MainWindow(QMainWindow):
         body.addLayout(links)
         col.addWidget(about)
         col.addStretch()
+
+    def refresh_startup_options(self, query: bool = True):
+        """A caixa de início mostra o que o Windows tem de fato registrado."""
+        available = autostart_available(installed_mode())
+        enabled = query and autostart_enabled()
+        self.autostart_check.blockSignals(True)
+        self.autostart_check.setChecked(enabled)
+        self.autostart_check.blockSignals(False)
+        # Uma tarefa que sobrou continua podendo ser desligada.
+        self.autostart_check.setEnabled(available or enabled)
+        self.autostart_note.setVisible(not available)
+        self.minimized_check.setEnabled(enabled)
+
+    def change_autostart(self, enabled: bool):
+        try:
+            set_autostart(enabled)
+        except (OSError, subprocess.SubprocessError) as error:
+            QMessageBox.warning(self, "Iniciar com o Windows", str(error))
+        self.refresh_startup_options()
+
+    def change_background(self, enabled: bool):
+        self.settings.setValue(BACKGROUND_KEY, enabled)
+        self.update_tray()
+
+    def background_enabled(self) -> bool:
+        return self.settings.value(BACKGROUND_KEY, False, type=bool)
+
+    def update_tray(self, hidden: bool = False):
+        """O ícone existe enquanto o segundo plano está ligado ou a janela está escondida."""
+        needed = hidden or self.background_enabled() or (self.tray is not None and self.isHidden())
+        if needed and self.tray is None:
+            self.tray = QSystemTrayIcon(app_icon(), self)
+            self.tray.setToolTip("Callas Optima")
+            menu = QMenu(self)
+            menu.addAction("Abrir Callas Optima", self.show_window)
+            menu.addSeparator()
+            menu.addAction("Sair", self.quit_app)
+            self.tray.setContextMenu(menu)
+            self.tray.activated.connect(self.tray_activated)
+            self.tray.messageClicked.connect(self.show_window)
+        if self.tray is not None:
+            self.tray.setVisible(needed)
+
+    def tray_activated(self, reason):
+        if reason in (QSystemTrayIcon.ActivationReason.Trigger, QSystemTrayIcon.ActivationReason.DoubleClick):
+            self.show_window()
+
+    def start_in_tray(self):
+        # No logon a barra pode ainda não existir; o Qt recoloca o ícone quando ela surgir.
+        self.update_tray(hidden=True)
+        self.home_timer.stop()
+        QTimer.singleShot(5000, trim_memory)
+
+    def show_window(self):
+        if self.isMinimized():
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
+        bring_startup_to_front(self)
+        self.update_tray()
+        if self.pending_update:
+            release, self.pending_update = self.pending_update, ""
+            QTimer.singleShot(0, lambda: self.offer_update(release))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.stack.currentWidget() is self.pages["home"]:
+            self.home_timer.start()
+            QTimer.singleShot(0, self.refresh_system_metrics)
+        elif self.stack.currentWidget() is self.pages.get("shutdown"):
+            self.refresh_shutdown_timer()
+            self.shutdown_countdown.start()
+
+    def hide_to_tray(self):
+        self.home_timer.stop()
+        self.shutdown_countdown.stop()
+        self._cpu_snapshot = None
+        self.update_tray(hidden=True)
+        self.hide()
+        if not self.background_notified:
+            self.background_notified = True
+            self.tray.showMessage("Callas Optima continua aberto",
+                                  "Clique no ícone da bandeja para abrir. Para encerrar, use Sair.", app_icon(), 5000)
+        QTimer.singleShot(1000, trim_memory)
+
+    def quit_app(self):
+        """Encerramento de verdade, pela bandeja ou pelo instalador."""
+        self.quitting = True
+        # Com a janela escondida, a pergunta ou o aviso de tarefa precisa aparecer.
+        if self.isHidden() and self.has_blocking_task():
+            self.show_window()
+        if not self.close():
+            self.quitting = False
+
+    def has_blocking_task(self) -> bool:
+        return bool(self.ventoy_thread is not None or self.native_timer is not None or
+                    self.update_mode == "install" or
+                    any(thread and thread.isRunning() for thread in (
+                        self.vm_template_thread, self.extra_installer, self.extensions_job, self.cleaner)))
+
+    def session_ending(self, *_):
+        """O Windows vai desligar: esconder na bandeja cancelaria o desligamento."""
+        self.quitting = True
+        # Se outro programa cancelar o desligamento, o X volta a esconder a janela.
+        QTimer.singleShot(60000, lambda: setattr(self, "quitting", False))
 
     def step_navigation(self, delta: int):
         index = self.navigation_index + delta
@@ -1692,6 +1835,8 @@ class MainWindow(QMainWindow):
             self._cpu_snapshot = None
         if route == "remote":
             self.remote_page.shown()
+        if route == "settings":
+            self.refresh_startup_options()
         if route == "shutdown":
             self.refresh_shutdown_timer()
             self.shutdown_countdown.start()
@@ -2361,16 +2506,13 @@ class MainWindow(QMainWindow):
                 self.stop_update_timer()
                 release = status.split("|", 1)[1]
                 self.update_note.setText("Disponível: " + release)
-                self.goto("updates")
-                if self.isMinimized():
-                    self.showNormal()
-                self.raise_()
-                self.activateWindow()
-                question = ("Deseja baixar e atualizar agora?" if installed_mode()
-                            else "Deseja abrir a página do instalador oficial?")
-                if confirmar(self, "Atualização disponível",
-                             f"Nova versão encontrada: {release}\nVersão em uso: {APP_VERSION}\n\n{question}", True):
-                    self.install_update()
+                if self.tray is not None and self.isHidden():
+                    # Na bandeja, só avisa; a pergunta aparece quando a janela for aberta.
+                    self.pending_update = release
+                    self.tray.showMessage("Atualização disponível",
+                                          f"Callas Optima {release}. Clique para abrir.", app_icon(), 8000)
+                    return
+                self.offer_update(release)
                 return
         if process_exit is not None:
             self.update_failed("Atualizador encerrou sem informar o resultado. Consulte os logs.")
@@ -2378,12 +2520,26 @@ class MainWindow(QMainWindow):
         if self.update_elapsed > 900:
             self.update_failed("Tempo limite da atualização. Confira a conexão e os logs.")
 
+    def offer_update(self, release: str):
+        self.goto("updates")
+        if self.isMinimized():
+            self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        question = ("Deseja baixar e atualizar agora?" if installed_mode()
+                    else "Deseja abrir a página do instalador oficial?")
+        if confirmar(self, "Atualização disponível",
+                     f"Nova versão encontrada: {release}\nVersão em uso: {APP_VERSION}\n\n{question}", True):
+            self.install_update()
+
     def close_to_update(self):
         if self.update_mode != "install" or self.update_timer is None:
             return
+        self.quitting = True
         if self.close():
             QApplication.quit()
         else:
+            self.quitting = False
             self.update_timer.start()
 
     def stop_update_timer(self, success: bool = True):
@@ -2471,6 +2627,10 @@ class MainWindow(QMainWindow):
         self._refresh_home_layout()
 
     def closeEvent(self, event):
+        if not self.quitting and self.background_enabled() and QSystemTrayIcon.isSystemTrayAvailable():
+            event.ignore()
+            self.hide_to_tray()
+            return
         if self.ventoy_thread is not None:
             QMessageBox.information(self, "Ventoy em andamento", "Aguarde a operação do pendrive antes de fechar.")
             event.ignore()
@@ -2511,7 +2671,10 @@ class MainWindow(QMainWindow):
         self.remote_page.shutdown()
         if not self.gpu_pending:
             self.gpu_monitor.close()
+        if self.tray is not None:
+            self.tray.hide()
         event.accept()
+        self.exited.emit()
 
 
 def bring_startup_to_front(window):
@@ -2610,9 +2773,25 @@ def main():
         QMessageBox.warning(None, "Conta do Windows",
                             "Abra o Callas na sessão da mesma conta administradora usada na confirmação do Windows.")
         return 1
+    startup = STARTUP_ARGUMENT in sys.argv
+    name = instance_name()
+    # Com a janela na bandeja, abrir o atalho de novo só traz a mesma janela.
+    if notify_running(name, "startup" if startup else "show"):
+        return 0
+    instance = InstanceServer(name, app)
+    # A janela escondida não pode encerrar o programa; quem encerra é o closeEvent.
+    app.setQuitOnLastWindowClosed(False)
     window = MainWindow()
-    window.show()
-    QTimer.singleShot(0, lambda: bring_startup_to_front(window))
+    window.exited.connect(app.quit, Qt.ConnectionType.QueuedConnection)
+    instance.show_requested.connect(window.show_window)
+    instance.quit_requested.connect(window.quit_app, Qt.ConnectionType.QueuedConnection)
+    app.commitDataRequest.connect(window.session_ending, Qt.ConnectionType.DirectConnection)
+    if startup and window.settings.value(MINIMIZED_KEY, False, type=bool):
+        window.start_in_tray()
+    else:
+        window.update_tray()
+        window.show()
+        QTimer.singleShot(0, lambda: bring_startup_to_front(window))
     return app.exec()
 
 

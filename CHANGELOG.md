@@ -1,3 +1,12 @@
+## v8.9.52 — Configurações, segundo plano e início com o Windows
+
+- A tela **Sobre** virou **Configurações**, aberta pela engrenagem no topo direito.
+- Nova opção **Iniciar junto com o Windows** (exige o Callas instalado em Arquivos de Programas).
+- Nova opção **Continuar rodando em segundo plano ao fechar**: o X esconde a janela na bandeja e a conexão remota continua ativa. Para encerrar, use **Sair** no ícone da bandeja.
+- Nova opção **Iniciar minimizado na bandeja** quando o Callas abre junto com o Windows.
+- Na bandeja, o painel para de coletar dados e o aplicativo devolve memória ao Windows.
+- Abrir o atalho com o Callas já aberto traz a janela existente, sem abrir uma segunda cópia.
+
 ## v8.9.51 — Conexão remota com Android
 
 - Nova tela **Conexão remota com Android**, acessada pelo botão no fim da tela inicial.

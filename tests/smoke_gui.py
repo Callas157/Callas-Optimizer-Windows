@@ -21,6 +21,7 @@ import windows_actions
 app = QApplication(sys.argv)
 app.setStyleSheet(STYLE)
 QSettings('Callas', 'OptimizerWindows').remove('programs/hidden_cards')
+QSettings('Callas', 'OptimizerWindows').remove('window')
 # Os sensores são simulados aqui para que a consulta em segundo plano
 # não interfira nos processos simulados das ferramentas do Windows.
 temperature_probe = patch("app.read_temperatures", return_value=(None, None, None))
@@ -114,7 +115,7 @@ for title, route in (
     ("Windows Update", "windows_update"), ("Privacidade", "privacy"), ("Desligamento", "shutdown"),
     ("Microsoft Edge", "edge"), ("Menu clássico", "classic"), ("WinUtil", "winutil"),
     ("Ponto de restauração", "restore_point"), ("Restaurar padrões", "restore"),
-    ("Conexão remota com Android", "remote"), ("Registros", "logs"), ("Sobre", "about"),
+    ("Conexão remota com Android", "remote"), ("Registros", "logs"),
 ):
     assert not shortcuts[title].isHidden(), title
     button = shortcuts[title]
@@ -131,13 +132,13 @@ with patch("app.os", SimpleNamespace(name="nt", startfile=Mock())) as windows:
 assert shortcuts["Programas"].mapTo(home.viewport(), QPoint()).x() < (
     shortcuts["Limpeza Total"].mapTo(home.viewport(), QPoint()).x()
 )
-assert shortcuts["Registros"].x() < shortcuts["Sobre"].x()
+assert "Sobre" not in shortcuts
 home.setFocus()
 for title in (
     "Programas", "Limpeza Total", "Modo Gamer", "Reparar Windows", "Drivers",
     "Rede e DNS", "Windows Update", "Inicialização", "Privacidade", "Desligamento",
     "Microsoft Edge", "Menu clássico", "WinUtil", "Ponto de restauração", "Restaurar padrões",
-    "Conexão remota com Android", "Registros", "Sobre",
+    "Conexão remota com Android", "Registros",
 ):
     QTest.keyClick(app.focusWidget(), Qt.Key.Key_Tab)
     assert app.focusWidget() is shortcuts[title], (title, app.focusWidget())
@@ -167,9 +168,14 @@ for button in shortcuts.values():
     )
 assert home.verticalScrollBar().maximum() > 0
 
-win.goto("about")
+win.settings_button.click()
 app.processEvents()
-about_buttons = win.pages["about"].findChildren(QPushButton)
+assert win.stack.currentWidget() is win.pages["settings"]
+assert [box.text() for box in (win.autostart_check, win.background_check, win.minimized_check)] == [
+    "Iniciar junto com o Windows", "Continuar rodando em segundo plano ao fechar", "Iniciar minimizado na bandeja"]
+# Fora de uma instalação, o início com o Windows fica indisponível.
+assert not win.autostart_check.isEnabled() and not win.minimized_check.isEnabled()
+about_buttons = win.pages["settings"].findChildren(QPushButton)
 repo_button = next(button for button in about_buttons if button.text() == "Abrir repositório")
 assert repo_button.height() <= 36 and repo_button.width() <= repo_button.sizeHint().width(), repo_button.size()
 assert repo_button.width() < repo_button.parentWidget().width() // 2
@@ -396,6 +402,21 @@ if viewport.width() >= 900:
 win.showNormal()
 app.processEvents()
 assert first.y() == second.y() < third.y()
+# Em segundo plano, o X esconde a janela; Sair encerra de verdade.
+win.background_check.setChecked(True)
+with patch("app.QSystemTrayIcon.isSystemTrayAvailable", return_value=True):
+    assert not win.close()
+    assert win.isHidden() and win.tray.isVisible() and not win.home_timer.isActive()
+    win.show_window()
+    assert win.isVisible()
+    exited = []
+    win.exited.connect(lambda: exited.append(True))
+    win.quit_app()
+    assert exited and not win.tray.isVisible()
+win.background_check.setChecked(False)
+win.quitting = False
+win.show()
+app.processEvents()
 win.close()
 print('Navegacao, redimensionamento, maximizar e icones Qt: OK')
 

@@ -61,6 +61,7 @@ Root: HKLM; Subkey: "Software\CallasTeck\CallasOptimizer"; ValueType: string; Va
 Type: filesandordirs; Name: "{commonappdata}\CallasOptimizerRemoto"
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Callas Optimizer - Conexao remota"""; Flags: runhidden; RunOnceId: "CallasRemoteFirewall"
+Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Callas Optimizer - Iniciar com o Windows"" /F"; Flags: runhidden; RunOnceId: "CallasAutostartTask"
 [Run]
 Filename: "{app}\{#MyAppExe}"; Description: "Iniciar Callas Optimizer"; Flags: shellexec nowait postinstall skipifsilent; Check: not IsCallasUpdate
 
@@ -134,7 +135,7 @@ begin
       end;
       Sleep(250);
     end
-    else if MsgBox('O Callas Optima está aberto. Feche o aplicativo para continuar a desinstalação.',
+    else if MsgBox('O Callas Optima está aberto. Feche o aplicativo (ou use Sair no ícone da bandeja) para continuar a desinstalação.',
       mbError, MB_RETRYCANCEL) <> IDRETRY then
     begin
       Result := False;
