@@ -27,7 +27,7 @@ import threading
 import time
 
 ALPN = b"callas-os/remoto/1"
-APP_VERSION = 13  # versionCode do APK que este computador conhece (arch-install, remoto/versao.json)
+APP_VERSION = 14  # versionCode do APK que este computador conhece (arch-install, remoto/versao.json)
 REPOSITORY = "https://github.com/Callas157/arch-install"
 APP_FOLDER = REPOSITORY + "/raw/main/programas-callas-os/remoto/"
 APP_URL = APP_FOLDER + "callas-os.apk"
@@ -499,7 +499,7 @@ class Visit:
             t="ola", nome=socket.gethostname(), sessao=True,
             telas=[{name: screen[name] for name in ("nome", "rotulo", "largura", "altura")} for screen in self.screens],
             mac=card.get("mac", ""), rede=card.get("rede", ""), alexa=self.service.store.options().get("alexa", ""),
-            app=APP_VERSION, baixar=APP_URL, rele=place.relay_url() or "", enderecos=place.direct_addresses())
+            app=APP_VERSION, sistema="windows", baixar=APP_URL, rele=place.relay_url() or "", enderecos=place.direct_addresses())
 
     async def act(self, order: dict):
         """Mouse e teclado, em ordem, numa linha de execução só."""

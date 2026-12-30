@@ -162,7 +162,7 @@ class RemotePage(QWidget):
     def _header(self, outer):
         frame, layout = _card("Controle este PC pelo celular")
         layout.addWidget(_label(
-            "Tela, mouse, teclado, janelas entre monitores, desligar e reiniciar, no Wi-Fi ou no 4G. Só entra o celular "
+            "Tela, mouse, teclado, janelas entre monitores, desligar, no Wi-Fi ou no 4G. Só entra o celular "
             "que você parear, e a conexão é criptografada de ponta a ponta. Funciona enquanto o Callas estiver aberto "
             "(pode ficar minimizado) e o Windows desbloqueado."))
         self.status = _plain()
@@ -210,8 +210,8 @@ class RemotePage(QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setSpacing(12)
         frame, layout = _card("Parear o celular")
-        layout.addWidget(_label("Abra o Callas OS no celular, toque em Ler o código do computador e aponte para o "
-                                "código. Se o aplicativo guarda um computador só, ler este código troca o PC atual por este."))
+        layout.addWidget(_label("Abra o Callas OS no celular, toque em Ler o código do computador (ou em Adicionar PC, se já houver um) e aponte para o "
+                                "código. O aplicativo guarda até 3 computadores; atualize o do celular se ele ainda guardar um só."))
         self.pair_code = QrCode("Código para parear o celular")
         self.pair_code.hide()
         layout.addWidget(self.pair_code)
