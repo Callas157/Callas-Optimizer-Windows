@@ -8,7 +8,11 @@ param(
     [Parameter(Mandatory=$true)][string]$StatusFile,
     [Parameter(Mandatory=$true, ParameterSetName='Install')][string]$Target,
     [Parameter(Mandatory=$true, ParameterSetName='Install')][ValidateRange(1,2147483647)][int]$WaitPid,
-    [switch]$Installed
+    [switch]$Installed,
+    # Atualização automática: instalador sem nenhuma janela.
+    [Parameter(ParameterSetName='Install')][switch]$Silent,
+    # O Callas estava na bandeja: volta para lá depois de atualizar.
+    [Parameter(ParameterSetName='Install')][switch]$Tray
 )
 
 $ErrorActionPreference='Stop'
@@ -177,7 +181,9 @@ function Start-TargetIfClosed([string]$path) {
     $name = [IO.Path]::GetFileNameWithoutExtension($path)
     $running = Get-Process -Name $name -ErrorAction SilentlyContinue |
       Where-Object { [StringComparer]::OrdinalIgnoreCase.Equals($_.Path, $path) }
-    if (!$running) { Start-Process -FilePath $path -ErrorAction Stop | Out-Null }
+    if ($running) { return }
+    if ($Tray) { Start-Process -FilePath $path -ArgumentList '--tray' -ErrorAction Stop | Out-Null }
+    else { Start-Process -FilePath $path -ErrorAction Stop | Out-Null }
 }
 try {
     if ($CurrentVersion -cnotmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Versao local invalida.' }
@@ -223,11 +229,12 @@ try {
             $process=Get-Process -Id $WaitPid -ErrorAction SilentlyContinue
             if ($process) { Wait-Process -InputObject $process -Timeout 60 -ErrorAction Stop }
             Log ('Abrindo UAC do instalador: '+(Split-Path -Path $staged -Leaf))
+            $mode = if ($Silent) { '/VERYSILENT /SUPPRESSMSGBOXES' } else { '/SILENT' }
             $guard = [IO.File]::Open($staged, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
             try {
                 $verified = (Get-FileHash -InputStream $guard -Algorithm SHA256).Hash.ToUpperInvariant()
                 if ($verified -cne $latest.SHA256) { throw 'O Setup foi alterado apos a verificacao.' }
-                $setup=Start-Process -FilePath $staged -ArgumentList ('/CALLASUPDATE /SILENT /NORESTART /CLOSEAPPLICATIONS /SP- /DIR="'+$targetDir+'"') -Verb RunAs -PassThru -ErrorAction Stop
+                $setup=Start-Process -FilePath $staged -ArgumentList ('/CALLASUPDATE '+$mode+' /NORESTART /CLOSEAPPLICATIONS /SP- /DIR="'+$targetDir+'"') -Verb RunAs -PassThru -ErrorAction Stop
             } finally { $guard.Dispose() }
             $setup.WaitForExit()
             if ($setup.ExitCode -ne 0) { throw ('Setup devolveu codigo '+$setup.ExitCode) }

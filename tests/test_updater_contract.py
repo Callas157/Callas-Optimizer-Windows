@@ -189,6 +189,11 @@ Download-Verified $latest (Join-Path $env:LOCALAPPDATA 'asset.exe')
             self.assertIn('Download tentativa 1:', log)
             self.assertNotIn('Download tentativa 2:', log)
 
+    def test_automatic_update_is_silent_and_returns_to_tray(self):
+        self.assertIn("'/VERYSILENT /SUPPRESSMSGBOXES'", UPDATER)
+        self.assertIn("-ArgumentList '--tray'", UPDATER)
+        self.assertIn('TRAY_ARGUMENT in sys.argv', APP)
+
     def test_update_prepares_before_exit(self):
         wait_for_captured_process = 'Wait-Process -InputObject $process'
         self.assertEqual(UPDATER.count(wait_for_captured_process), 2)

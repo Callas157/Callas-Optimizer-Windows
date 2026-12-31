@@ -1,3 +1,9 @@
+## v8.9.53 — Atualização automática
+
+- Nova opção **Atualizar automaticamente** em Configurações (versão instalada): o Callas baixa, verifica, instala sem janelas e reabre sozinho, inclusive na bandeja.
+- Com a opção marcada, a procura acontece ao abrir e a cada 4 horas. A instalação espera tarefas em andamento e o celular conectado terminarem.
+- Sem a opção, nada muda: o Callas pergunta antes de instalar.
+
 ## v8.9.52 — Configurações, segundo plano e início com o Windows
 
 - O número da versão fica no canto inferior direito, e a engrenagem fica junto de **Início** e **Verificar atualização**.

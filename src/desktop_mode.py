@@ -16,6 +16,8 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from extra_installers import powershell_env, powershell_path
 
 STARTUP_ARGUMENT = "--startup"
+TRAY_ARGUMENT = "--tray"  # reabre na bandeja depois de uma atualização automática
+AUTO_UPDATE_KEY = "updates/automatic"
 # O instalador apaga a tarefa com o mesmo nome (installer/CallasOptimizer.iss).
 TASK_NAME = "Callas Optimizer - Iniciar com o Windows"
 BACKGROUND_KEY = "window/run_in_background"

@@ -157,8 +157,10 @@ class ProgramLifecycleTest(unittest.TestCase):
         updater = (root / "src/updater.ps1").read_text(encoding="utf-8")
         setup_line = next(line for line in updater.splitlines() if "$setup=Start-Process" in line)
         self.assertIn("/CALLASUPDATE", setup_line)
-        self.assertIn("/SILENT", setup_line)
-        self.assertNotIn("/VERYSILENT", setup_line)
+        # A atualização confirmada mostra o progresso; só a automática (-Silent) esconde.
+        self.assertIn("$mode", setup_line)
+        self.assertIn("else { '/SILENT' }", updater)
+        self.assertIn("if ($Silent) { '/VERYSILENT /SUPPRESSMSGBOXES' }", updater)
         installer = (root / "installer/CallasOptimizer.iss").read_text()
         self.assertIn("CurPageChanged", installer)
         self.assertIn("function PrepareToInstall", installer)

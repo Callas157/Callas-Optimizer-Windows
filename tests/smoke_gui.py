@@ -187,6 +187,53 @@ assert [box.text() for box in (win.autostart_check, win.minimized_check, win.bac
     "Iniciar junto com o Windows", "Iniciar minimizado na bandeja", "Continuar rodando em segundo plano ao fechar"]
 # Fora de uma instalação, o início com o Windows fica indisponível.
 assert not win.autostart_check.isEnabled() and not win.minimized_check.isEnabled()
+assert win.auto_update_check.text() == "Atualizar automaticamente" and not win.auto_update_check.isEnabled()
+# Automática: instala sem perguntar, em silêncio, e não repete a mesma versão que falhou.
+with patch("app.installed_mode", return_value=True), patch.object(win, "_spawn_update") as spawn, \
+        patch("app.confirmar") as asked:
+    win.auto_update_check.setEnabled(True)
+    win.settings.remove("updates")
+    win.settings.setValue("updates/automatic", True)
+    win.auto_install("v99.0.0")
+    assert "-Silent" in spawn.call_args.args[0] and "-Tray" not in spawn.call_args.args[0]
+    asked.assert_not_called()
+    assert win.stack.currentWidget() is win.pages["settings"]
+    # Queda do PC durante o download não bloqueia a versão.
+    assert not win.settings.contains("updates/attempt")
+    # Tarefa iniciada durante o download adia o reinício.
+    with patch.object(win, "busy_for_update", return_value=True), patch.object(win, "close") as close:
+        win.close_to_update()
+        close.assert_not_called()
+    assert win.update_mode == "" and win.auto_retry_timer.isActive()
+    win.auto_retry_timer.stop()
+    # O instalador falhou depois de fechar: o app reabre e não tenta de novo em círculo.
+    win.auto_install("v99.0.0")
+    with patch.object(win, "close", return_value=False):
+        win.close_to_update()
+    assert win.recently_attempted("v99.0.0")
+    win.stop_update_timer(False)
+    spawn.reset_mock()
+    win.auto_install("v99.0.0")
+    spawn.assert_not_called()
+    win.settings.setValue("updates/attempt", "v99.0.0|estragado")
+    assert not win.recently_attempted("v99.0.0")
+    # Sem rede ao ligar: tenta de novo em minutos.
+    win.update_manual = False
+    win.update_failed("sem rede")
+    assert win.auto_retry_timer.isActive()
+    win.auto_retry_timer.stop()
+    # Download que sempre falha não se repete de 10 em 10 minutos para sempre.
+    win.auto_failures = 0
+    for cycle in range(7):
+        win.auto_retry_timer.stop()
+        win.check_update(False)
+        win.update_status.parent.mkdir(parents=True, exist_ok=True)
+        win.update_status.write_text("AVAILABLE|v99.0.2", encoding="utf-8")
+        win.updater_process = None
+        win.poll_update()
+        win.update_failed("download cortado")
+    assert not win.auto_retry_timer.isActive()
+    win.settings.remove("updates")
 about_buttons = win.pages["settings"].findChildren(QPushButton)
 repo_button = next(button for button in about_buttons if button.text() == "Abrir repositório")
 assert repo_button.height() <= 36 and repo_button.width() <= repo_button.sizeHint().width(), repo_button.size()

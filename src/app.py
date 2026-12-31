@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 import sys
 import threading
 from time import monotonic
@@ -35,7 +36,7 @@ from windows_actions import (
     worker as run_windows_action,
 )
 from desktop_mode import (
-    BACKGROUND_KEY, MINIMIZED_KEY, STARTUP_ARGUMENT, InstanceServer, autostart_available, autostart_enabled,
+    AUTO_UPDATE_KEY, BACKGROUND_KEY, MINIMIZED_KEY, STARTUP_ARGUMENT, TRAY_ARGUMENT, InstanceServer, autostart_available, autostart_enabled,
     instance_name, notify_running, set_autostart, trim_memory,
 )
 from extra_installers import (
@@ -50,8 +51,12 @@ from task_progress import TaskProgressBar
 from ventoy_usb import SECURE_BOOT_GUIDE, list_usb_disks, prepare_ventoy_usb
 from virtualbox_templates import ARCH_VM_NAME, VM_NAMES, create_arch_vm, create_test_vms, get_vboxmanage
 
-APP_VERSION = "8.9.52"
+APP_VERSION = "8.9.53"
 RUNNING_MUTEX = r"Global\CallasOptimizerRunning"
+AUTO_CHECK_INTERVAL = 4 * 60 * 60 * 1000  # procura versão nova com o app ligado
+AUTO_RETRY_INTERVAL = 10 * 60 * 1000  # espera uma tarefa, o celular ou a rede
+AUTO_FAST_RETRIES = 6  # depois de 1 h falhando, volta à procura de 4 em 4 horas
+AUTO_REPEAT_SECONDS = 24 * 60 * 60  # uma versão que falhou não reinicia o app em círculo
 REPO = "Callas157/Callas-Optimizer-Windows"
 PROJECT_URL = f"https://github.com/{REPO}"
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "CallasTeck"
@@ -825,7 +830,19 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Recursos indisponíveis", str(e))
             self.status_message("Alguns recursos não puderam ser preparados.")
 
-        if os.environ.get("CALLAS_SMOKE") != "1" and self.settings.value("auto_update", True, type=bool):
+        self.auto_check_timer = QTimer(self)
+        self.auto_check_timer.setInterval(AUTO_CHECK_INTERVAL)
+        self.auto_check_timer.timeout.connect(lambda: self.check_update(False))
+        self.auto_retry_timer = QTimer(self)
+        self.auto_retry_timer.setSingleShot(True)
+        self.auto_retry_timer.setInterval(AUTO_RETRY_INTERVAL)
+        self.auto_retry_timer.timeout.connect(lambda: self.check_update(False))
+        self.auto_failures = 0
+        self.update_manual = self.update_automatic = False
+        if self.automatic_updates():
+            self.auto_check_timer.start()
+        if os.environ.get("CALLAS_SMOKE") != "1" and (
+                self.automatic_updates() or self.settings.value("auto_update", True, type=bool)):
             # Ao iniciar com o Windows, espera o sistema terminar de subir.
             QTimer.singleShot(60000 if STARTUP_ARGUMENT in sys.argv else 1800, lambda: self.check_update(False))
         if os.environ.get("CALLAS_SMOKE") != "1" and "--self-test" not in sys.argv:
@@ -1604,7 +1621,7 @@ class MainWindow(QMainWindow):
         self.refresh_program_cards()
 
     def _update_page(self):
-        col = self._page("updates", "Atualizações", "Verificação automática pelo GitHub Releases, sempre com sua autorização.")
+        col = self._page("updates", "Atualizações", "Pelo GitHub Releases. Sem a atualização automática, o Callas pergunta antes de instalar.")
         c, inner = card_layout()
         inner.addWidget(label("CANAL ESTÁVEL", "Section"))
         inner.addWidget(label("Versão atual: " + APP_VERSION, "CardTitle"))
@@ -1623,7 +1640,7 @@ class MainWindow(QMainWindow):
         auto.setChecked(self.settings.value("auto_update", True, type=bool))
         auto.toggled.connect(lambda flag: self.settings.setValue("auto_update", flag))
         controls.addWidget(auto)
-        controls.addWidget(label("A instalação automática usa o Setup oficial após confirmação e verificação SHA-256."))
+        controls.addWidget(label("A instalação usa o Setup oficial, com verificação SHA-256."))
         col.addWidget(options)
         col.addStretch()
 
@@ -1645,14 +1662,16 @@ class MainWindow(QMainWindow):
         col = self._page("settings", "Configurações")
         options, controls = card_layout(compact=True)
         options.setMaximumWidth(620)
-        controls.addWidget(label("INICIALIZAÇÃO E SEGUNDO PLANO", "Section"))
+        controls.addWidget(label("INICIALIZAÇÃO, SEGUNDO PLANO E ATUALIZAÇÃO", "Section"))
         self.autostart_check = QCheckBox("Iniciar junto com o Windows")
         self.background_check = QCheckBox("Continuar rodando em segundo plano ao fechar")
+        self.auto_update_check = QCheckBox("Atualizar automaticamente")
         self.minimized_check = QCheckBox("Iniciar minimizado na bandeja")
         for box, hint in (
             (self.autostart_check, "O Callas abre sozinho quando você entra no Windows."),
             (self.minimized_check, "Ao ligar com o Windows, abre direto na bandeja. Precisa da primeira opção."),
             (self.background_check, "O X esconde a janela na bandeja. Para encerrar, use Sair no ícone da bandeja."),
+            (self.auto_update_check, "Baixa a versão nova, instala e reabre o Callas sozinho."),
         ):
             box.setMinimumHeight(22)  # sem isto a marcação é cortada na janela pequena
             controls.addWidget(box)
@@ -1662,7 +1681,10 @@ class MainWindow(QMainWindow):
         self.autostart_check.toggled.connect(self.change_autostart)
         self.background_check.toggled.connect(self.change_background)
         self.minimized_check.toggled.connect(lambda flag: self.settings.setValue(MINIMIZED_KEY, flag))
-        self.autostart_note = label("Para iniciar com o Windows, instale o Callas em Arquivos de Programas.")
+        self.auto_update_check.setChecked(self.settings.value(AUTO_UPDATE_KEY, False, type=bool))
+        self.auto_update_check.setEnabled(installed_mode())
+        self.auto_update_check.toggled.connect(self.change_automatic_updates)
+        self.autostart_note = label("Para iniciar com o Windows e atualizar sozinho, instale o Callas em Arquivos de Programas.")
         controls.addWidget(self.autostart_note)
         self.refresh_startup_options(False)
         col.addWidget(options)
@@ -1711,6 +1733,57 @@ class MainWindow(QMainWindow):
         except (OSError, subprocess.SubprocessError) as error:
             QMessageBox.warning(self, "Iniciar com o Windows", str(error))
         self.refresh_startup_options()
+
+    def automatic_updates(self) -> bool:
+        return installed_mode() and self.settings.value(AUTO_UPDATE_KEY, False, type=bool)
+
+    def change_automatic_updates(self, enabled: bool):
+        self.settings.setValue(AUTO_UPDATE_KEY, enabled)
+        if enabled:
+            # Marcar é um pedido novo: vale tentar outra vez a versão que falhou.
+            self.settings.remove("updates/attempt")
+            self.auto_failures = 0
+            self.auto_check_timer.start()
+            self.check_update(False)
+        else:
+            self.auto_check_timer.stop()
+            self.auto_retry_timer.stop()
+
+    def auto_install(self, release: str):
+        """Instala sem perguntar. Espera tarefas e o celular conectado terminarem."""
+        if not self.automatic_updates():
+            return
+        if self.recently_attempted(release):
+            self.update_note.setText(f"A instalação de {release} não terminou. Use Verificar atualização.")
+            return
+        if self.update_mode == "install" or self.busy_for_update():
+            self.auto_retry_timer.start()
+            return
+        self.auto_release = release
+        self.status_message(f"Atualizando para {release}. O Callas vai reabrir sozinho.")
+        if self.tray is not None and self.isHidden():
+            self.tray.showMessage("Atualizando o Callas Optima",
+                                  f"Instalando {release}. Ele volta sozinho.", app_icon(), 5000)
+        self.install_update(automatic=True)
+
+    def recently_attempted(self, release: str) -> bool:
+        last, _, when = str(self.settings.value("updates/attempt", "")).partition("|")
+        try:
+            elapsed = time.time() - float(when)
+        except ValueError:
+            return False
+        return last == release and 0 <= elapsed < AUTO_REPEAT_SECONDS
+
+    def busy_for_update(self) -> bool:
+        """O que não pode ser derrubado por um reinício sem aviso."""
+        service = self.remote_page.service
+        state = service.state() if service is not None else {}
+        phone = state.get("pareando") or any(item["conectado"] for item in state.get("celulares", []))
+        return bool(phone or self.remote_page.busy & {"cable", "alexa", "turn"} or
+                    QApplication.activeModalWidget() or self.installing_program or
+                    self.ventoy_thread is not None or self.native_timer is not None or
+                    any(thread and thread.isRunning() for thread in (
+                        self.vm_template_thread, self.extra_installer, self.extensions_job, self.cleaner)))
 
     def change_background(self, enabled: bool):
         self.settings.setValue(BACKGROUND_KEY, enabled)
@@ -2439,8 +2512,10 @@ class MainWindow(QMainWindow):
     def check_update(self, manual: bool):
         if self.update_mode:
             if manual:
+                self.update_manual = True
                 self.goto("updates")
             return
+        self.update_manual = manual
         if not (runtime_dir() / "updater.ps1").is_file():
             if manual:
                 self.goto("updates")
@@ -2495,6 +2570,7 @@ class MainWindow(QMainWindow):
                     self.update_note.setText(parts[2])
             if self.update_mode == "install" and status == "READY" and process_exit is None:
                 self.update_ready = True
+                self.auto_failures = 0  # baixou e conferiu
                 self.update_timer.stop()
                 self.status_message("Atualização verificada. Fechando para instalar...")
                 self.update_note.setText("Instalador verificado. Abrindo a instalação…")
@@ -2505,6 +2581,7 @@ class MainWindow(QMainWindow):
                 self.update_failed("A atualização falhou. Consulte atualizacoes.log.")
                 return
             if status == "CURRENT":
+                self.auto_failures = 0
                 self.stop_update_timer()
                 self.update_note.setText("Você está na versão mais recente.")
                 self.status_message("Callas Optimizer atualizado.")
@@ -2513,6 +2590,10 @@ class MainWindow(QMainWindow):
                 self.stop_update_timer()
                 release = status.split("|", 1)[1]
                 self.update_note.setText("Disponível: " + release)
+                # O clique em Verificar atualização sempre responde com a pergunta.
+                if self.automatic_updates() and not self.update_manual:
+                    self.auto_install(release)
+                    return
                 if self.tray is not None and self.isHidden():
                     # Na bandeja, só avisa; a pergunta aparece quando a janela for aberta.
                     self.pending_update = release
@@ -2542,6 +2623,18 @@ class MainWindow(QMainWindow):
     def close_to_update(self):
         if self.update_mode != "install" or self.update_timer is None:
             return
+        if self.update_automatic:
+            # Algo pode ter mudado durante o download.
+            busy = self.busy_for_update()
+            if busy or not self.automatic_updates():
+                self.stop_update_timer(False)
+                self.update_note.setText("Atualização adiada.")
+                if busy:
+                    self.auto_retry_timer.start()
+                return
+            # Só marca agora: se o Setup falhar, o app reabre e não tenta em círculo.
+            self.settings.setValue("updates/attempt", f"{self.auto_release}|{time.time()}")
+            self.settings.sync()
         self.quitting = True
         if self.close():
             QApplication.quit()
@@ -2572,11 +2665,15 @@ class MainWindow(QMainWindow):
         self.update_progress.finish(success)
 
     def update_failed(self, message: str):
+        # PC recém-ligado sem rede, download cortado: tenta de novo logo.
+        if self.automatic_updates() and not self.update_manual and self.auto_failures < AUTO_FAST_RETRIES:
+            self.auto_failures += 1
+            self.auto_retry_timer.start()
         self.stop_update_timer(False)
         self.update_note.setText(message)
         self.status_message(message)
 
-    def install_update(self):
+    def install_update(self, automatic: bool = False):
         if (self.installing_program or (self.cleaner and self.cleaner.isRunning()) or
                 (self.extensions_job and self.extensions_job.isRunning()) or
                 (self.vm_template_thread and self.vm_template_thread.isRunning()) or
@@ -2589,6 +2686,7 @@ class MainWindow(QMainWindow):
         if not installed_mode():
             webbrowser.open(PROJECT_URL + "/releases/latest")
             return
+        self.update_automatic = automatic
         self.update_mode = "install"
         self.update_elapsed = 0
         self.update_status = DATA_DIR / ("updater-" + uuid.uuid4().hex + ".status")
@@ -2600,6 +2698,10 @@ class MainWindow(QMainWindow):
                     "-Target", str(Path(sys.executable).resolve()), "-WaitPid", str(os.getpid())]
             if installed_mode():
                 args.append("-Installed")
+            if automatic:
+                args.append("-Silent")
+                if self.isHidden():
+                    args.append("-Tray")
             self._spawn_update(args)
         except Exception as e:
             self.update_failed(str(e))
@@ -2607,7 +2709,8 @@ class MainWindow(QMainWindow):
         self.update_timer = QTimer(self)
         self.update_timer.timeout.connect(self.poll_update)
         self.update_timer.start(700)
-        self.goto("updates")
+        if not automatic:
+            self.goto("updates")
 
     def load_logs(self):
         result = []
@@ -2665,6 +2768,9 @@ class MainWindow(QMainWindow):
                 f"{self.native_task_name} continuará em segundo plano. Fechar o Callas agora?"):
             event.ignore()
             return
+        if self.update_mode == "install" and not self.update_ready and self.update_automatic:
+            # Ninguém pediu este download: desligar ou fechar não faz pergunta.
+            self.stop_update_timer(False)
         if self.update_mode == "install" and not self.update_ready:
             if not confirmar(self, "Atualização em andamento",
                              "A nova versão ainda está sendo baixada. Cancelar a atualização e fechar o Callas?"):
@@ -2783,7 +2889,7 @@ def main():
     startup = STARTUP_ARGUMENT in sys.argv
     name = instance_name()
     # Com a janela na bandeja, abrir o atalho de novo só traz a mesma janela.
-    if notify_running(name, "startup" if startup else "show"):
+    if notify_running(name, "startup" if startup or TRAY_ARGUMENT in sys.argv else "show"):
         return 0
     instance = InstanceServer(name, app)
     # A janela escondida não pode encerrar o programa; quem encerra é o closeEvent.
@@ -2793,7 +2899,7 @@ def main():
     instance.show_requested.connect(window.show_window)
     instance.quit_requested.connect(window.quit_app, Qt.ConnectionType.QueuedConnection)
     app.commitDataRequest.connect(window.session_ending, Qt.ConnectionType.DirectConnection)
-    if startup and window.settings.value(MINIMIZED_KEY, False, type=bool):
+    if TRAY_ARGUMENT in sys.argv or (startup and window.settings.value(MINIMIZED_KEY, False, type=bool)):
         window.start_in_tray()
     else:
         window.update_tray()
