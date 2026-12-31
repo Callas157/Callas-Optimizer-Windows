@@ -14,12 +14,12 @@ os.environ['CALLAS_SMOKE'] = '1'
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFrame, QLabel, QProgressBar, QPushButton, QSpinBox, QSplitter, QWidget
-from app import MainWindow, STYLE
+from app import MainWindow, app_style
 from ventoy_usb import EFI_PARTITION_SIZE, UsbDisk, UsbPartition
 import windows_actions
 
 app = QApplication(sys.argv)
-app.setStyleSheet(STYLE)
+app.setStyleSheet(app_style())
 QSettings('Callas', 'OptimizerWindows').remove('programs/hidden_cards')
 QSettings('Callas', 'OptimizerWindows').remove('window')
 # Os sensores são simulados aqui para que a consulta em segundo plano
@@ -39,8 +39,18 @@ assert win.remote_page.toggle.text() == "Ativar conexão remota" and win.remote_
 for place in range(3):
     win.remote_page.tabs[place].click()
     assert [section.isVisible() for section in win.remote_page.sections] == [place == 0, place == 1, place == 2]
+# O endereço MAC fica oculto até clicar no olho; copiar funciona mesmo oculto.
+page = win.remote_page
+page.card = {"mac": "A4:BB:6D:12:34:56", "cabo": True, "liga": False}
+page.refresh()
+assert page.mac.echoMode() == page.mac.EchoMode.Password and page.mac.displayText() != page.mac.text()
+page.copy_mac.click()
+assert QApplication.clipboard().text() == "A4:BB:6D:12:34:56"
+page.mac_eye.click()
+assert page.mac.displayText() == "A4:BB:6D:12:34:56"
+page.shown()
+assert page.mac.echoMode() == page.mac.EchoMode.Password
 win.goto("home")
-assert win.remote_banner.isVisible()
 assert not win.findChildren(QSplitter)
 header = win.findChild(QLabel, "Header").parentWidget()
 logo = next(item.pixmap().toImage() for item in header.findChildren(QLabel) if not item.pixmap().isNull())
@@ -115,7 +125,7 @@ for title, route in (
     ("Windows Update", "windows_update"), ("Privacidade", "privacy"), ("Desligamento", "shutdown"),
     ("Microsoft Edge", "edge"), ("Menu clássico", "classic"), ("WinUtil", "winutil"),
     ("Ponto de restauração", "restore_point"), ("Restaurar padrões", "restore"),
-    ("Conexão remota com Android", "remote"), ("Registros", "logs"),
+    ("Acesso remoto", "remote"), ("Registros", "logs"),
 ):
     assert not shortcuts[title].isHidden(), title
     button = shortcuts[title]
@@ -135,10 +145,10 @@ assert shortcuts["Programas"].mapTo(home.viewport(), QPoint()).x() < (
 assert "Sobre" not in shortcuts
 home.setFocus()
 for title in (
-    "Programas", "Limpeza Total", "Modo Gamer", "Reparar Windows", "Drivers",
+    "Programas", "Limpeza Total", "Modo Gamer", "Reparar Windows", "Drivers", "Acesso remoto",
     "Rede e DNS", "Windows Update", "Inicialização", "Privacidade", "Desligamento",
     "Microsoft Edge", "Menu clássico", "WinUtil", "Ponto de restauração", "Restaurar padrões",
-    "Conexão remota com Android", "Registros",
+    "Registros",
 ):
     QTest.keyClick(app.focusWidget(), Qt.Key.Key_Tab)
     assert app.focusWidget() is shortcuts[title], (title, app.focusWidget())
@@ -171,8 +181,8 @@ assert home.verticalScrollBar().maximum() > 0
 win.settings_button.click()
 app.processEvents()
 assert win.stack.currentWidget() is win.pages["settings"]
-assert [box.text() for box in (win.autostart_check, win.background_check, win.minimized_check)] == [
-    "Iniciar junto com o Windows", "Continuar rodando em segundo plano ao fechar", "Iniciar minimizado na bandeja"]
+assert [box.text() for box in (win.autostart_check, win.minimized_check, win.background_check)] == [
+    "Iniciar junto com o Windows", "Iniciar minimizado na bandeja", "Continuar rodando em segundo plano ao fechar"]
 # Fora de uma instalação, o início com o Windows fica indisponível.
 assert not win.autostart_check.isEnabled() and not win.minimized_check.isEnabled()
 about_buttons = win.pages["settings"].findChildren(QPushButton)
@@ -182,7 +192,7 @@ assert repo_button.width() < repo_button.parentWidget().width() // 2
 with patch("app.webbrowser.open") as browser:
     repo_button.click()
     browser.assert_called_once_with("https://github.com/Callas157/Callas-Optimizer-Windows")
-setup_button = next(button for button in about_buttons if button.text() == "Obter instalador oficial")
+setup_button = next(button for button in about_buttons if button.text() == "Baixar a versão mais recente")
 with patch("app.webbrowser.open") as browser:
     setup_button.click()
     browser.assert_called_once_with("https://github.com/Callas157/Callas-Optimizer-Windows/releases/latest")

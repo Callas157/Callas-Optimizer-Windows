@@ -63,6 +63,7 @@ HOME_SHORTCUTS = (
     ("gamer", "Modo Gamer", "Ajustes de desempenho e energia para jogos."),
     ("repair", "Reparar Windows", "Diagnóstico e recuperação do sistema."),
     ("drivers", "Drivers", "Acesse ferramentas oficiais de atualização."),
+    ("remote", "Acesso remoto", "Controle este PC pelo celular Android."),
 )
 
 WINDOWS_SHORTCUTS = (
@@ -148,7 +149,11 @@ QScrollBar:vertical { background: #10142d; width: 9px; }
 QScrollBar::handle:vertical { background: #6154a0; border-radius: 4px; min-height: 35px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QCheckBox { spacing: 11px; font-size: 13px; }
-QCheckBox::indicator { width: 19px; height: 19px; }
+QCheckBox::indicator { width: 18px; height: 18px; background: #0a1026; border: 1px solid #8a82c9; border-radius: 5px; }
+QCheckBox::indicator:hover { border-color: #52e3ff; }
+QCheckBox::indicator:checked { background: #6b35e8; border-color: #b87aff; image: url("@CHECK@"); }
+QCheckBox::indicator:disabled { background: #1b2241; border-color: #3a3b61; }
+QCheckBox:disabled { color: #7880a6; }
 QProgressBar { border: 1px solid #5a4b9e; border-radius: 7px; text-align: center; background: #101631; min-height: 16px; }
 QProgressBar::chunk { background: qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #d337eb,stop:1 #06c8f5); border-radius: 7px; }
 QPlainTextEdit { background: #0a1026; color: #c6d7f8; border: 1px solid #4c4684; border-radius: 8px; padding: 10px; font-family: Consolas; font-size: 12px; }
@@ -746,6 +751,10 @@ def phoenix_art() -> QPixmap:
     return result
 
 
+def app_style() -> str:
+    return STYLE.replace("@CHECK@", (asset_dir() / "check.svg").as_posix())
+
+
 class MainWindow(QMainWindow):
     dns_status_result = Signal(int, object)
     program_updates_result = Signal(object, bool)
@@ -784,7 +793,8 @@ class MainWindow(QMainWindow):
         self.program_icons: dict[str, QLabel] = {}
         self.program_cards: dict[str, QFrame] = {}
         self.program_remove_buttons: dict[str, QPushButton] = {}
-        hidden = self.settings.value("programs/hidden_cards", [])
+        # Uma lista vazia salva volta como None.
+        hidden = self.settings.value("programs/hidden_cards", []) or []
         if isinstance(hidden, str):
             hidden = [hidden]
         self.hidden_programs = {str(item) for item in hidden if str(item)}
@@ -947,7 +957,7 @@ class MainWindow(QMainWindow):
             tile.setCursor(Qt.CursorShape.PointingHandCursor)
             tile.clicked.connect(lambda _=False, key=route: self.goto(key))
             tile_box = QVBoxLayout(tile)
-            tile_box.setContentsMargins(16, 15, 16, 15)
+            tile_box.setContentsMargins(14, 15, 14, 15)
             tile_box.setSpacing(8)
             tile.setObjectName("QuickCard")
             tile.setAccessibleName(title)
@@ -982,14 +992,6 @@ class MainWindow(QMainWindow):
         tools_box.addLayout(self.home_tools_grid)
         col.addWidget(tools)
 
-        self.remote_banner = action_button("Conexão remota com Android  ›",
-                                           lambda: self.goto("remote"), True)
-        self.remote_banner.setToolTip("Controle este PC pelo celular")
-        self.remote_banner.setIcon(menu_icon("remote", "#ffffff"))
-        self.remote_banner.setAccessibleName("Conexão remota com Android")
-        self.remote_banner.setMinimumHeight(54)
-        col.addWidget(self.remote_banner)
-
         footer = QHBoxLayout()
         footer.setSpacing(8)
         footer_buttons = []
@@ -1015,7 +1017,7 @@ class MainWindow(QMainWindow):
         self.home_timer.setInterval(2500)
         self.home_timer.timeout.connect(self.refresh_system_metrics)
         self._refresh_home_layout()
-        tab_order = [self.pages["home"], *self.home_tiles, *self.home_tool_buttons, self.remote_banner, *footer_buttons]
+        tab_order = [self.pages["home"], *self.home_tiles, *self.home_tool_buttons, *footer_buttons]
         for previous, current in zip(tab_order, tab_order[1:]):
             self.setTabOrder(previous, current)
 
@@ -1188,7 +1190,9 @@ class MainWindow(QMainWindow):
     def _shortcut_columns(grid: QGridLayout, buttons: list[QPushButton], width: int) -> int:
         gap = grid.spacing()
         button_width = max(button.minimumSizeHint().width() for button in buttons)
-        return min(5, max(1, (width + gap) // (button_width + gap)))
+        columns = min(len(buttons) if len(buttons) == 6 else 5, max(1, (width + gap) // (button_width + gap)))
+        # Seis atalhos ficam em uma linha, em 3 + 3 ou em pares, sem um cartão sozinho.
+        return 3 if len(buttons) == 6 and columns in (4, 5) else columns
 
     def open_windows_settings(self, page: str):
         """Abre somente páginas aprovadas do Windows; não altera configurações."""
@@ -1645,8 +1649,8 @@ class MainWindow(QMainWindow):
         self.minimized_check = QCheckBox("Iniciar minimizado na bandeja")
         for box, hint in (
             (self.autostart_check, "O Callas abre sozinho quando você entra no Windows."),
+            (self.minimized_check, "Ao ligar com o Windows, abre direto na bandeja. Precisa da primeira opção."),
             (self.background_check, "O X esconde a janela na bandeja. Para encerrar, use Sair no ícone da bandeja."),
-            (self.minimized_check, "Quando iniciar com o Windows, abre direto na bandeja, sem mostrar a janela."),
         ):
             controls.addWidget(box)
             controls.addWidget(label(hint))
@@ -1678,10 +1682,9 @@ class MainWindow(QMainWindow):
         body.addWidget(label("Instalado em Program Files" if installed else "Edição portátil"))
         links = QHBoxLayout()
         links.addWidget(action_button("Abrir repositório", lambda: webbrowser.open(PROJECT_URL), compact=True))
-        if not installed:
-            links.addWidget(action_button(
-                "Obter instalador oficial", lambda: webbrowser.open(PROJECT_URL + "/releases/latest"), compact=True,
-            ))
+        links.addWidget(action_button(
+            "Baixar a versão mais recente", lambda: webbrowser.open(PROJECT_URL + "/releases/latest"), compact=True,
+        ))
         links.addStretch()
         body.addLayout(links)
         col.addWidget(about)
@@ -2739,7 +2742,7 @@ def main():
         os.environ["QT_QPA_PLATFORM"] = "offscreen"
         # Exercita runtime Python/Qt empacotado, imports e assets apos instalacao.
         qtapp = QApplication([])
-        qtapp.setStyleSheet(STYLE)
+        qtapp.setStyleSheet(app_style())
         w = MainWindow()
         qtapp.processEvents()
         if "clean" not in w.pages or "programs" not in w.pages:
@@ -2769,7 +2772,7 @@ def main():
     app = QApplication(sys.argv)
     app.setWindowIcon(app_icon())
     app.setStyle("Fusion")
-    app.setStyleSheet(STYLE)
+    app.setStyleSheet(app_style())
     if os.name == "nt" and not desktop_user_matches():
         QMessageBox.warning(None, "Conta do Windows",
                             "Abra o Callas na sessão da mesma conta administradora usada na confirmação do Windows.")

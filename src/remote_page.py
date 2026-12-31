@@ -6,8 +6,9 @@ import os
 import socket
 import threading
 
-from PySide6.QtCore import QRectF, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QPainter
+from PySide6.QtCore import QByteArray, QRectF, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QApplication, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QSizePolicy,
     QVBoxLayout, QWidget,
@@ -79,6 +80,20 @@ def _row(layout, *widgets) -> QHBoxLayout:
     row.addStretch()
     layout.addLayout(row)
     return row
+
+
+def _eye_icon(hidden: bool) -> QIcon:
+    """Olho aberto para mostrar; riscado para voltar a esconder."""
+    slash = "" if hidden else '<path d="M4 4l16 16"/>'
+    markup = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#e8ecff" '
+              'stroke-width="1.7" stroke-linecap="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5'
+              'S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>' + slash + '</svg>')
+    pixmap = QPixmap(48, 48)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    QSvgRenderer(QByteArray(markup.encode())).render(painter)
+    painter.end()
+    return QIcon(pixmap)
 
 
 class QrCode(QWidget):
@@ -245,10 +260,18 @@ class RemotePage(QWidget):
                                 "Wake on LAN ligado (nas placas ASUS, Power On By PCI-E) e ErP desligado."))
         self.wake_status = _plain()
         layout.addWidget(self.wake_status)
-        self.mac = _plain("ProgramTitle")
-        self.copy_mac = _button("Copiar MAC", lambda: self.copy(self.card.get("mac", ""), "Endereço copiado.",
-                                                               self.test_status))
-        _row(layout, self.mac, self.copy_mac)
+        self.mac = QLineEdit()
+        self.mac.setObjectName("RemoteField")
+        self.mac.setReadOnly(True)
+        self.mac.setFixedWidth(240)
+        self.mac.setPlaceholderText("MAC não encontrado")
+        self.mac.setAccessibleName("Endereço MAC deste computador")
+        self.mac_eye = _button("", self.toggle_mac)
+        self.mac_eye.setIconSize(QSize(20, 20))
+        self.show_mac(False)
+        self.copy_mac = _button("Copiar", lambda: self.copy(self.card.get("mac", ""), "Endereço copiado.",
+                                                           self.test_status))
+        _row(layout, QLabel("MAC"), self.mac, self.mac_eye, self.copy_mac)
         self.wake_button = _button("Ligar esta opção", self.turn_waking, True)
         self.test_button = _button("Testar o sinal", self.test_signal)
         _row(layout, self.wake_button, self.test_button)
@@ -304,8 +327,19 @@ class RemotePage(QWidget):
             tab.setChecked(index == place)
             section.setVisible(index == place)
 
+    def show_mac(self, visible: bool):
+        self.mac.setEchoMode(QLineEdit.EchoMode.Normal if visible else QLineEdit.EchoMode.Password)
+        self.mac_eye.setIcon(_eye_icon(not visible))
+        text = "Ocultar o endereço MAC" if visible else "Mostrar o endereço MAC"
+        self.mac_eye.setToolTip(text)
+        self.mac_eye.setAccessibleName(text)
+
+    def toggle_mac(self):
+        self.show_mac(self.mac.echoMode() == QLineEdit.EchoMode.Password)
+
     def shown(self):
         """A pessoa abriu a tela: confere a placa de rede."""
+        self.show_mac(False)  # volta a esconder a cada visita
         self.alexa.setText(self.store.options().get("alexa", ""))
         if os.name == "nt":
             self.work("card", lambda: remote_setup.network_card(fresh=True), self._card_read)
@@ -492,8 +526,8 @@ class RemotePage(QWidget):
             if heard["chegou"]:
                 text = ("O sinal chegou. Falta só o teste com o computador desligado. Se não ligar, falta algo na BIOS.")
             elif heard.get("outro"):
-                text = (f"Chegou um sinal, mas para outro computador ({heard['outro']}). Corrija o endereço MAC no "
-                        f"cadastro: o deste é {mac}.")
+                text = ("Chegou um sinal, mas para outro computador. No cadastro, troque o endereço MAC pelo "
+                        "deste: use o botão Copiar.")
             else:
                 text = "Nenhum sinal chegou em um minuto. Confira o MAC no cadastro e se o Echo está na mesma rede."
             self.test_status.setText(text)
@@ -569,7 +603,8 @@ class RemotePage(QWidget):
                           [{**phone, "conectado": False} for phone in self.store.phones()])
 
         card = self.card
-        self.mac.setText(f"MAC {card['mac']}" if card else "MAC não encontrado")
+        self.mac.setText(card.get("mac", ""))
+        self.mac_eye.setEnabled(bool(card))
         self.copy_mac.setEnabled(bool(card))
         self.wake_button.setEnabled(bool(card.get("cabo")) and "wake" not in self.busy)
         self.wake_button.setText("Desligar esta opção" if card.get("liga") else "Ligar esta opção")

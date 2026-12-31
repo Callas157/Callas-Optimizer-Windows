@@ -1,5 +1,9 @@
 ## v8.9.52 — Configurações, segundo plano e início com o Windows
 
+- O botão grande da conexão remota na tela inicial virou o atalho **Acesso remoto**, ao lado dos demais.
+- O endereço MAC fica oculto: o olho mostra ou esconde, e **Copiar** funciona mesmo oculto.
+- **Baixar a versão mais recente** aparece sempre em Configurações.
+- Corrige a falha ao abrir depois de usar **Restaurar aplicativos ocultos**.
 - A tela **Sobre** virou **Configurações**, aberta pela engrenagem no topo direito.
 - Nova opção **Iniciar junto com o Windows** (exige o Callas instalado em Arquivos de Programas).
 - Nova opção **Continuar rodando em segundo plano ao fechar**: o X esconde a janela na bandeja e a conexão remota continua ativa. Para encerrar, use **Sair** no ícone da bandeja.
