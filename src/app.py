@@ -965,8 +965,9 @@ class MainWindow(QMainWindow):
         tools_box.addLayout(self.home_tools_grid)
         col.addWidget(tools)
 
-        self.remote_banner = action_button("Conexão remota com Android  ›  controle este PC pelo celular",
+        self.remote_banner = action_button("Conexão remota com Android  ›",
                                            lambda: self.goto("remote"), True)
+        self.remote_banner.setToolTip("Controle este PC pelo celular")
         self.remote_banner.setIcon(menu_icon("remote", "#ffffff"))
         self.remote_banner.setAccessibleName("Conexão remota com Android")
         self.remote_banner.setMinimumHeight(54)
