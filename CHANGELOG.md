@@ -1,5 +1,6 @@
 ## v8.9.52 — Configurações, segundo plano e início com o Windows
 
+- O número da versão fica no canto inferior direito, e a engrenagem fica junto de **Início** e **Verificar atualização**.
 - O botão grande da conexão remota na tela inicial virou o atalho **Acesso remoto**, ao lado dos demais.
 - O endereço MAC fica oculto: o olho mostra ou esconde, e **Copiar** funciona mesmo oculto.
 - **Baixar a versão mais recente** aparece sempre em Configurações.
