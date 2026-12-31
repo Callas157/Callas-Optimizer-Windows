@@ -1652,6 +1652,7 @@ class MainWindow(QMainWindow):
             (self.minimized_check, "Ao ligar com o Windows, abre direto na bandeja. Precisa da primeira opção."),
             (self.background_check, "O X esconde a janela na bandeja. Para encerrar, use Sair no ícone da bandeja."),
         ):
+            box.setMinimumHeight(22)  # sem isto a marcação é cortada na janela pequena
             controls.addWidget(box)
             controls.addWidget(label(hint))
         self.background_check.setChecked(self.settings.value(BACKGROUND_KEY, False, type=bool))

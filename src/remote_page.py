@@ -263,7 +263,7 @@ class RemotePage(QWidget):
         self.mac = QLineEdit()
         self.mac.setObjectName("RemoteField")
         self.mac.setReadOnly(True)
-        self.mac.setFixedWidth(240)
+        self.mac.setFixedWidth(170)
         self.mac.setPlaceholderText("MAC não encontrado")
         self.mac.setAccessibleName("Endereço MAC deste computador")
         self.mac_eye = _button("", self.toggle_mac)
@@ -271,7 +271,8 @@ class RemotePage(QWidget):
         self.show_mac(False)
         self.copy_mac = _button("Copiar", lambda: self.copy(self.card.get("mac", ""), "Endereço copiado.",
                                                            self.test_status))
-        _row(layout, QLabel("MAC"), self.mac, self.mac_eye, self.copy_mac)
+        layout.addWidget(_label("Endereço MAC"))
+        _row(layout, self.mac, self.mac_eye, self.copy_mac)
         self.wake_button = _button("Ligar esta opção", self.turn_waking, True)
         self.test_button = _button("Testar o sinal", self.test_signal)
         _row(layout, self.wake_button, self.test_button)
