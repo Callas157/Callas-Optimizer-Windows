@@ -36,7 +36,7 @@ O Setup inclui Python/Qt em Program Files, sem depender de Python instalado no c
 
 ## Configurações
 
-A engrenagem no topo abre as **Configurações**, onde ficam as informações sobre o aplicativo e três opções: iniciar junto com o Windows, continuar rodando em segundo plano ao fechar e iniciar minimizado na bandeja. Iniciar com o Windows usa o Agendador de Tarefas e exige o Callas instalado em Arquivos de Programas.
+A engrenagem no topo abre as **Configurações**, onde ficam as informações sobre o aplicativo e quatro opções: iniciar junto com o Windows, iniciar minimizado na bandeja, continuar rodando em segundo plano ao fechar e atualizar automaticamente. Iniciar com o Windows usa o Agendador de Tarefas e exige o Callas instalado em Arquivos de Programas.
 
 ## Conexão remota com Android
 
