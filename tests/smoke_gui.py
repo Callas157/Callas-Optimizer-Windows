@@ -31,6 +31,8 @@ win.program_updates_checked = True  # Evita concorrência com a verificação si
 win.show()
 app.processEvents()
 assert win.isVisible()
+assert win.version_label.text().startswith("v"), win.version_label.text()
+assert win.version_label.mapTo(win, win.version_label.rect().center()).y() > win.height() / 2
 assert win.minimumWidth() <= 810
 assert len(win.pages) == 19, len(win.pages)
 win.goto("remote")

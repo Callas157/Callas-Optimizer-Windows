@@ -856,7 +856,6 @@ class MainWindow(QMainWindow):
         bh.addWidget(self.home_button)
         self.top_check = action_button("Verificar atualização", lambda: self.check_update(True), compact=True)
         bh.addWidget(self.top_check)
-        bh.addWidget(label("v" + APP_VERSION, "Section"))
         self.settings_button = action_button("", lambda: self.goto("settings"), compact=True)
         self.settings_button.setIcon(menu_icon("settings", "#ffffff"))
         self.settings_button.setIconSize(QSize(20, 20))
@@ -873,10 +872,13 @@ class MainWindow(QMainWindow):
         foot.setObjectName("Topbar")
         fh = QHBoxLayout(foot)
         fh.setContentsMargins(20, 9, 20, 9)
+        fh.setSpacing(14)
         self.status_label = label("Pronto")
         self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         fh.addWidget(self.status_label, 1)
         fh.addWidget(label("Windows 11 x64", "Section", wrap=False))
+        self.version_label = label("v" + APP_VERSION, "Section", wrap=False)
+        fh.addWidget(self.version_label)
         col.addWidget(foot)
 
     def _page(self, route: str, title: str, description: str = "", *,
