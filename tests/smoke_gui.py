@@ -14,13 +14,14 @@ os.environ['CALLAS_SMOKE'] = '1'
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFrame, QLabel, QProgressBar, QPushButton, QSpinBox, QSplitter, QWidget
-from app import MainWindow, STYLE
+from app import MainWindow, app_style
 from ventoy_usb import EFI_PARTITION_SIZE, UsbDisk, UsbPartition
 import windows_actions
 
 app = QApplication(sys.argv)
-app.setStyleSheet(STYLE)
+app.setStyleSheet(app_style())
 QSettings('Callas', 'OptimizerWindows').remove('programs/hidden_cards')
+QSettings('Callas', 'OptimizerWindows').remove('window')
 # Os sensores são simulados aqui para que a consulta em segundo plano
 # não interfira nos processos simulados das ferramentas do Windows.
 temperature_probe = patch("app.read_temperatures", return_value=(None, None, None))
@@ -38,8 +39,18 @@ assert win.remote_page.toggle.text() == "Ativar conexão remota" and win.remote_
 for place in range(3):
     win.remote_page.tabs[place].click()
     assert [section.isVisible() for section in win.remote_page.sections] == [place == 0, place == 1, place == 2]
+# O endereço MAC fica oculto até clicar no olho; copiar funciona mesmo oculto.
+page = win.remote_page
+page.card = {"mac": "A4:BB:6D:12:34:56", "cabo": True, "liga": False}
+page.refresh()
+assert page.mac.echoMode() == page.mac.EchoMode.Password and page.mac.displayText() != page.mac.text()
+page.copy_mac.click()
+assert QApplication.clipboard().text() == "A4:BB:6D:12:34:56"
+page.mac_eye.click()
+assert page.mac.displayText() == "A4:BB:6D:12:34:56"
+page.shown()
+assert page.mac.echoMode() == page.mac.EchoMode.Password
 win.goto("home")
-assert win.remote_banner.isVisible()
 assert not win.findChildren(QSplitter)
 header = win.findChild(QLabel, "Header").parentWidget()
 logo = next(item.pixmap().toImage() for item in header.findChildren(QLabel) if not item.pixmap().isNull())
@@ -114,7 +125,7 @@ for title, route in (
     ("Windows Update", "windows_update"), ("Privacidade", "privacy"), ("Desligamento", "shutdown"),
     ("Microsoft Edge", "edge"), ("Menu clássico", "classic"), ("WinUtil", "winutil"),
     ("Ponto de restauração", "restore_point"), ("Restaurar padrões", "restore"),
-    ("Conexão remota com Android", "remote"), ("Registros", "logs"), ("Sobre", "about"),
+    ("Acesso remoto", "remote"), ("Registros", "logs"),
 ):
     assert not shortcuts[title].isHidden(), title
     button = shortcuts[title]
@@ -131,13 +142,13 @@ with patch("app.os", SimpleNamespace(name="nt", startfile=Mock())) as windows:
 assert shortcuts["Programas"].mapTo(home.viewport(), QPoint()).x() < (
     shortcuts["Limpeza Total"].mapTo(home.viewport(), QPoint()).x()
 )
-assert shortcuts["Registros"].x() < shortcuts["Sobre"].x()
+assert "Sobre" not in shortcuts
 home.setFocus()
 for title in (
-    "Programas", "Limpeza Total", "Modo Gamer", "Reparar Windows", "Drivers",
+    "Programas", "Limpeza Total", "Modo Gamer", "Reparar Windows", "Drivers", "Acesso remoto",
     "Rede e DNS", "Windows Update", "Inicialização", "Privacidade", "Desligamento",
     "Microsoft Edge", "Menu clássico", "WinUtil", "Ponto de restauração", "Restaurar padrões",
-    "Conexão remota com Android", "Registros", "Sobre",
+    "Registros",
 ):
     QTest.keyClick(app.focusWidget(), Qt.Key.Key_Tab)
     assert app.focusWidget() is shortcuts[title], (title, app.focusWidget())
@@ -167,16 +178,21 @@ for button in shortcuts.values():
     )
 assert home.verticalScrollBar().maximum() > 0
 
-win.goto("about")
+win.settings_button.click()
 app.processEvents()
-about_buttons = win.pages["about"].findChildren(QPushButton)
+assert win.stack.currentWidget() is win.pages["settings"]
+assert [box.text() for box in (win.autostart_check, win.minimized_check, win.background_check)] == [
+    "Iniciar junto com o Windows", "Iniciar minimizado na bandeja", "Continuar rodando em segundo plano ao fechar"]
+# Fora de uma instalação, o início com o Windows fica indisponível.
+assert not win.autostart_check.isEnabled() and not win.minimized_check.isEnabled()
+about_buttons = win.pages["settings"].findChildren(QPushButton)
 repo_button = next(button for button in about_buttons if button.text() == "Abrir repositório")
 assert repo_button.height() <= 36 and repo_button.width() <= repo_button.sizeHint().width(), repo_button.size()
 assert repo_button.width() < repo_button.parentWidget().width() // 2
 with patch("app.webbrowser.open") as browser:
     repo_button.click()
     browser.assert_called_once_with("https://github.com/Callas157/Callas-Optimizer-Windows")
-setup_button = next(button for button in about_buttons if button.text() == "Obter instalador oficial")
+setup_button = next(button for button in about_buttons if button.text() == "Baixar a versão mais recente")
 with patch("app.webbrowser.open") as browser:
     setup_button.click()
     browser.assert_called_once_with("https://github.com/Callas157/Callas-Optimizer-Windows/releases/latest")
@@ -396,6 +412,21 @@ if viewport.width() >= 900:
 win.showNormal()
 app.processEvents()
 assert first.y() == second.y() < third.y()
+# Em segundo plano, o X esconde a janela; Sair encerra de verdade.
+win.background_check.setChecked(True)
+with patch("app.QSystemTrayIcon.isSystemTrayAvailable", return_value=True):
+    assert not win.close()
+    assert win.isHidden() and win.tray.isVisible() and not win.home_timer.isActive()
+    win.show_window()
+    assert win.isVisible()
+    exited = []
+    win.exited.connect(lambda: exited.append(True))
+    win.quit_app()
+    assert exited and not win.tray.isVisible()
+win.background_check.setChecked(False)
+win.quitting = False
+win.show()
+app.processEvents()
 win.close()
 print('Navegacao, redimensionamento, maximizar e icones Qt: OK')
 

@@ -34,9 +34,13 @@ O Setup inclui Python/Qt em Program Files, sem depender de Python instalado no c
 - O X em cada cartão oculta aquele aplicativo apenas no perfil local do Windows. A preferência permanece após atualizar o Callas Optima.
 - **Restaurar aplicativos ocultos** devolve todos os cartões à Central.
 
+## Configurações
+
+A engrenagem no topo abre as **Configurações**, onde ficam as informações sobre o aplicativo e três opções: iniciar junto com o Windows, continuar rodando em segundo plano ao fechar e iniciar minimizado na bandeja. Iniciar com o Windows usa o Agendador de Tarefas e exige o Callas instalado em Arquivos de Programas.
+
 ## Conexão remota com Android
 
-Pela tela **Conexão remota com Android**, o celular controla o PC com o aplicativo Android do Callas OS: tela, mouse, teclado, troca de janelas entre monitores e desligar o PC. A conexão é criptografada de ponta a ponta e aceita somente celulares pareados. Ela funciona enquanto o Callas estiver aberto e o Windows desbloqueado. Na ativação, o Callas baixa o FFmpeg (cerca de 105 MB), verificado por SHA-256.
+Pela tela **Conexão remota com Android**, o celular controla o PC com o aplicativo Android do Callas OS: tela, mouse, teclado, troca de janelas entre monitores e desligar o PC. A conexão é criptografada de ponta a ponta e aceita somente celulares pareados. Ela funciona enquanto o Callas estiver aberto (inclusive na bandeja) e o Windows desbloqueado. Na ativação, o Callas baixa o FFmpeg (cerca de 105 MB), verificado por SHA-256.
 
 ## Como funciona a atualização
 

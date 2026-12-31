@@ -83,30 +83,44 @@ foreach ($link in $shortcutPaths) {
 }
 Write-Host 'Atalhos existentes no Menu Iniciar e na Área de Trabalho usam o novo arquivo de ícone.'
 
-# Testa o instalador com duas janelas reais, inclusive com os argumentos do
-# atualizador interativo anterior. Desabilita o Restart Manager para que só
+# Testa o instalador com o Callas escondido na bandeja, inclusive com os argumentos
+# do atualizador interativo anterior. Desabilita o Restart Manager para que só
 # passe se o próprio Setup solicitar e aguardar o fechamento.
 $settingsKey = 'HKCU:\Software\Callas\OptimizerWindows'
 if (!(Test-Path $settingsKey)) { New-Item -Path $settingsKey -Force | Out-Null }
 Set-ItemProperty -Path $settingsKey -Name auto_update -Value 'false'
+# Segundo plano ligado: o X esconde a janela e o processo continua.
+$windowKey = Join-Path $settingsKey 'window'
+if (!(Test-Path $windowKey)) { New-Item -Path $windowKey -Force | Out-Null }
+Set-ItemProperty -Path $windowKey -Name run_in_background -Value 'true'
 # Simula uma biblioteca que so existia na versao antiga.
 $stale=Join-Path $destination '_internal/biblioteca-antiga.dll'
 Set-Content -LiteralPath $stale -Value 'antiga'
 $env:QT_QPA_PLATFORM='windows'
 $instances = @()
+function Wait-Window($instance, [bool]$visible) {
+    $limit = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $instance.Refresh()
+        if ($instance.HasExited) { throw 'O Callas de teste fechou sozinho.' }
+        if (($instance.MainWindowHandle -ne [IntPtr]::Zero) -eq $visible) { return }
+        Start-Sleep -Milliseconds 200
+    } while ($limit.Elapsed.TotalSeconds -lt 20)
+    throw "A janela do Callas de teste não ficou no estado esperado (visível: $visible)."
+}
 try {
-    $instances += Start-Process -FilePath $app -PassThru
-    $instances += Start-Process -FilePath $app -PassThru
-    foreach ($instance in $instances) {
-        $limit = [Diagnostics.Stopwatch]::StartNew()
-        do {
-            $instance.Refresh()
-            if ($instance.HasExited) { throw 'O Callas de teste fechou antes de abrir a janela.' }
-            if ($instance.MainWindowHandle -ne [IntPtr]::Zero) { break }
-            Start-Sleep -Milliseconds 200
-        } while ($limit.Elapsed.TotalSeconds -lt 20)
-        if ($instance.MainWindowHandle -eq [IntPtr]::Zero) { throw 'A janela do Callas de teste não abriu.' }
-    }
+    $first = Start-Process -FilePath $app -PassThru
+    $instances += $first
+    Wait-Window $first $true
+    if (!$first.CloseMainWindow()) { throw 'Não foi possível fechar a janela do Callas de teste.' }
+    Wait-Window $first $false
+    # Abrir de novo traz a janela existente e encerra a segunda cópia.
+    $second = Start-Process -FilePath $app -PassThru
+    $instances += $second
+    if (!$second.WaitForExit(20000) -or $second.ExitCode -ne 0) { throw 'A segunda cópia não encerrou sozinha.' }
+    Wait-Window $first $true
+    if (!$first.CloseMainWindow()) { throw 'Não foi possível fechar a janela reaberta.' }
+    Wait-Window $first $false
     $setupLog = Join-Path $testRoot 'interactive-upgrade.log'
     $arguments = '/CALLASUPDATE /NORESTART /NOCLOSEAPPLICATIONS /SP- /DIR="' + $destination + '" /LOG="' + $setupLog + '"'
     $setup = Start-Process -FilePath $CurrentSetup -ArgumentList $arguments -PassThru
@@ -120,15 +134,16 @@ try {
         throw "Atualização com Callas aberto falhou: $($setup.ExitCode)"
     }
     foreach ($instance in $instances) {
-        if (!$instance.HasExited) { throw 'Uma janela antiga permaneceu aberta após a instalação.' }
+        if (!$instance.HasExited) { throw 'O Callas antigo permaneceu aberto após a instalação.' }
     }
     if (Test-Path -LiteralPath $stale) { throw 'Biblioteca da versao antiga permaneceu em _internal.' }
     foreach ($p in @($app,$runtime,$qt)) { if (!(Test-Path -LiteralPath $p)) { throw "Componente ausente apos atualizar: $p" } }
-    Write-Host 'Setup de atualização fechou duas instâncias sem intervenção.'
+    Write-Host 'Instância única confirmada e Setup fechou o Callas na bandeja sem intervenção.'
 } finally {
     foreach ($instance in $instances) {
         if (!$instance.HasExited) { Stop-Process -Id $instance.Id -ErrorAction SilentlyContinue }
     }
+    Set-ItemProperty -Path $windowKey -Name run_in_background -Value 'false'
 }
 
 # Desinstalar a versao de teste para nao interferir nos testes de instalacao normais.
