@@ -155,12 +155,7 @@ assert min(gaps) >= 12, gaps
 assert max(gaps) - min(gaps) <= 2, gaps
 for ring in ordered_rings:
     left = ring.mapTo(home.viewport(), QPoint()).x()
-    assert ring.isVisible() and 0 <= left <= home.viewport().width() - ring.width(), (
-        ring.accessibleName(), ring.isVisible(), left, ring.width(), positions,
-        win.width(), win.height(), win.minimumSizeHint(), home.viewport().width(),
-        home.widget().width(), home.widget().minimumSizeHint().width(), win._home_profile,
-        win.remote_banner.minimumSizeHint().width(), win.hero_phoenix.width(), app.font().family(),
-    )
+    assert ring.isVisible() and 0 <= left <= home.viewport().width() - ring.width()
 for button in shortcuts.values():
     left = button.mapTo(home.viewport(), QPoint()).x()
     right = left + button.width()
