@@ -4,6 +4,8 @@
 
 **[Baixar instalador para Windows 11 x64 (.exe)](https://github.com/Callas157/Callas-Optimizer-Windows/releases/latest/download/Callas_Optimizer_Setup_x64.exe)**
 
+**[📱 Aplicativo Android: controle o PC pelo celular](#conexão-remota-com-android)**
+
 [Notas da versão atual](https://github.com/Callas157/Callas-Optimizer-Windows/releases/latest) · [Histórico de versões](CHANGELOG.md)
 
 **Interface redesenhada para Windows 11: desempenho e renovação em uma única janela, com cores azul, roxo e ciano.**
@@ -41,6 +43,8 @@ A engrenagem no topo abre as **Configurações**, onde ficam as informações so
 ## Conexão remota com Android
 
 Pela tela **Conexão remota com Android**, o celular controla o PC com o aplicativo Android do Callas OS: tela, mouse, teclado, troca de janelas entre monitores e desligar o PC. A conexão é criptografada de ponta a ponta e aceita somente celulares pareados. Ela funciona enquanto o Callas estiver aberto (inclusive na bandeja) e o Windows desbloqueado. Na ativação, o Callas baixa o FFmpeg (cerca de 105 MB), verificado por SHA-256.
+
+**[⬇ Baixar o APK para Android](https://github.com/Callas157/arch-install/raw/main/programas-callas-os/remoto/callas-os.apk)** · É o mesmo aplicativo do [Callas OS](https://github.com/Callas157/arch-install). O link entrega sempre a versão mais nova, e o aplicativo também se atualiza por lá.
 
 ## Como funciona a atualização
 
