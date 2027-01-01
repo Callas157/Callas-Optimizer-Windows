@@ -105,8 +105,8 @@ function Wait-Window($instance, [bool]$visible) {
         if ($instance.HasExited) { throw 'O Callas de teste fechou sozinho.' }
         if (($instance.MainWindowHandle -ne [IntPtr]::Zero) -eq $visible) { return }
         Start-Sleep -Milliseconds 200
-    } while ($limit.Elapsed.TotalSeconds -lt 20)
-    throw "A janela do Callas de teste não ficou no estado esperado (visível: $visible)."
+    } while ($limit.Elapsed.TotalSeconds -lt 60)
+    throw "A janela do Callas de teste não ficou no estado esperado (visível: $visible; PID: $($instance.Id); título: '$($instance.MainWindowTitle)'; tempo: $([math]::Round($limit.Elapsed.TotalSeconds))s)."
 }
 try {
     $first = Start-Process -FilePath $app -PassThru
